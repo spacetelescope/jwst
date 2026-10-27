@@ -175,6 +175,7 @@ class RampFitStep(Step):
         suppress_one_group = boolean(default=True)  # Suppress saturated ramps with good 0th group
         skip_jump_detect = boolean(default=False)  # Skip likelihood-based jump detection
         maximum_cores = string(default='1') # cores for multiprocessing. Can be an integer, 'half', 'quarter', or 'all'
+        skip_jump_detect = boolean(default=False)  # Skip likelihood-based jump detection
     """  # noqa: E501
 
     weighting = "optimal"  # Only weighting allowed for Build 7.1
