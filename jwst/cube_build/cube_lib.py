@@ -249,7 +249,6 @@ def check_cube_size(naxis1, naxis2, naxis3, limit):
     ValueError
        If naxis1 * naxis2 * naxis3 exceeds the specified limit.
     """
-
     total = naxis1 * naxis2 * naxis3
     if total > limit:
         msg = f"Large cube: naxis1 * naxis2 * naxis3 = {total} exceeds limit of {limit}"
