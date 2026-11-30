@@ -141,7 +141,7 @@ def _call_setup_final_model(
         spaxel_iflux=iflux,
         spaxel_var=var,
         spaxel_dq=dq,
-        spaxel_exposure_counter=None,
+        spaxel_exposure_counter=exposure_counter,
         instrument=instrument,
         rot_angle=cube_wcs.rot_angle,
         coord_system=coord_system,
@@ -371,3 +371,24 @@ class TestDrizzleInterpolation:
             weighting="drizzle",
         )
         assert cube_model.meta.ifu.weighting == "drizzle"
+
+
+# ---------------------------------------------------------------------------
+# Tests: IFU cubes have no exposure counter
+# ---------------------------------------------------------------------------
+
+
+class TestIFUNoExpcount:
+    """IFU cubes pass spaxel_exposure_counter=None, so no EXPCOUNT array is created."""
+
+    @pytest.mark.parametrize("interpolation", ["drizzle"])
+    def test_no_expcount_in_model(self, input_model, base_cube_wcs, interpolation):
+        cube_model = _call_setup_final_model(
+            input_model, base_cube_wcs, interpolation=interpolation
+        )
+        try:
+            # Check the underlying tree, not cube_model.expcount: attribute access
+            # can lazily create a default-filled array and add the extension.
+            assert "expcount" not in cube_model.instance
+        finally:
+            cube_model.close()

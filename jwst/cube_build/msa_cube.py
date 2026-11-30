@@ -106,7 +106,7 @@ class MSACubeData:
         # Depending on which detector we have NRS1 or NRS2 there many be no valid data
         # in the slit. This causes a problem when we are trying to find the rotation
         # between the slit frame and sky.
-        # IS there a better way to do this ?
+        # TODO: Is there a better way to do this ?
         min_valid_lam_size = 1000
 
         # lists used to determine min and max ranges
@@ -116,10 +116,10 @@ class MSACubeData:
         lambda_max = []
 
         # Define the rotation angle
-        # If coord_system = msaalign then the angle is between the ra-dec and alpha beta
-        # coord system using the first input model. Use first file in first band to set up
-        # rotation angle.
-        # Compute the rotation angle between local MSA system  and RA-DEC
+        # If coord_system = msaalign then the angle is between the ra-dec and along-across slit
+        # coord system using the first input model. Use first file (with valid wavelength range)
+        # ro setup the rotation angle.
+        # Compute the rotation angle between local MSA system and RA-DEC
 
         num = len(self.source["slit_models"])
         log.info(f"Number of slits:  {num}")
@@ -285,7 +285,6 @@ class MSACubeData:
         - Spaxel debugging log outputs can be triggered by setting `self.spaxel_x`,
         `self.spaxel_y`, and `self.spaxel_z` prior to calling this method.
         """
-        # self.cube_wcs = cube_wcs
         total_num = self.cube_wcs.naxis1 * self.cube_wcs.naxis2 * self.cube_wcs.naxis3
         self.spaxel_flux = np.zeros(total_num, dtype=np.float64)
         self.spaxel_weight = np.zeros(total_num, dtype=np.float64)
@@ -294,9 +293,6 @@ class MSACubeData:
         self.spaxel_dq = np.zeros(total_num, dtype=np.uint32)
         self.spaxel_exposure_counter = np.zeros(total_num, dtype=np.uint32)
 
-        # we need bunit in the out header - is there another way to do this ? #TODO
-        # bunit_data = self.source["bunit"]
-        # bunit_err = self.source["bunit_err"]
         nxyplane = self.cube_wcs.naxis1 * self.cube_wcs.naxis2
 
         if self.spaxel_z == -1 and self.spaxel_x == -1 and self.spaxel_y == -1:
@@ -426,29 +422,24 @@ class MSACubeData:
             self.spaxel_var,
             self.spaxel_dq,
             self.spaxel_exposure_counter,
-            None,
+            None,  # instrument
             self.cube_wcs.rot_angle,
             self.coord_system,
             "drizzle",
             "drizzle",
-            None,
-            None,
-            None,
-            None,
+            None,  # weight_power
+            None,  # rois
+            None,  # roiw
+            None,  # roiw_table
             self.slit_frac,
-            None,
+            None,  # output_name
         )
-
-        # self.spaxel_exposure_counter,
-        # bunit_data,
-        # bunit_err,
-        # )
 
         return final_cube
 
     def map_source_pixels_to_output_frame(self, slit):
         """
-        Map detector pixels from a NIRSpec slit model to the target output sky frame.
+        Map detector pixels from a NIRSpec slit model to the target output frame.
 
         Transforms detector (x, y) coordinates through the slit model WCS to derive
         tangent-plane standard coordinates (xi, eta), central wavelengths, wavelength
