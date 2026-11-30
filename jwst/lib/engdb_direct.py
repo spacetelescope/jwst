@@ -29,11 +29,10 @@ logger = logging.getLogger(__name__)
 
 # Engineering DB Query Service Call (currently using the Data Archive API (DAAPI))
 # base URL ENV VAR
-#  ENGDB_DAAPI_QUERY = "https://{server}/api/query/jwst/edp/mnemonics/"
+#  ENGDB_DAAPI_QUERY = "https://{server}/api/query/jwst/edp/mnemonics/{fqa|spa}/"
 # EngDb access type: fqa=frequent access OR spa=sporadic access (CAL and SDP query fqa)
-# Use an env var for this? --> ENGDB_ACCESS
 # A full EngB Query Service Call endpoint for a mnemonic retrieval is:
-#  ENGDB_DAAPI_QUERY + ENGDB_ACCESS/ + call,
+#  ENGDB_DAAPI_QUERY + call,
 #  where call is:
 #   data?mnemonic={mnemonic}&s_time={startTimeIso}&e_time={endTimeIso}
 #   metadata?mnemonic={mnemonic}
@@ -97,15 +96,7 @@ class EngdbDirect(EngdbABC):
             base_url = getenv("ENGDB_DAAPI_QUERY")
         if not base_url:
             raise RuntimeError("No engineering database URL given.")
-        if base_url[-1] != "/":
-            base_url += "/"
-        # Accommodate differing access methods
-        # Default to fqa for operations
-        access = getenv("ENGDB_ACCESS")
-        if access is None:
-            base_url = base_url + "fqa"
-        else:
-            base_url = base_url + access
+
         self.base_url = base_url + "/" if base_url[-1] != "/" else base_url
 
         # Get various timeout parameters
