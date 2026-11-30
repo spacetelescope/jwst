@@ -88,6 +88,8 @@ documentation on each reference file.
 +-------------------------------------------------------+--------------------------------------------------+
 | :ref:`barshadow <barshadow_step>`                     | :ref:`BARSHADOW <barshadow_reffile>`             |
 +-------------------------------------------------------+--------------------------------------------------+
+| :ref:`charge_migration <charge_migration_step>`       | :ref:`READNOISE <readnoise_reffile>`             |
++-------------------------------------------------------+--------------------------------------------------+
 | :ref:`clean_flicker_noise <clean_flicker_noise_step>` | :ref:`FLAT <flat_reffile>`                       |
 +-------------------------------------------------------+--------------------------------------------------+
 | :ref:`cube_build <cube_build_step>`                   | :ref:`CUBEPAR <cubepar_reffile>`                 |
@@ -137,6 +139,8 @@ documentation on each reference file.
 | :ref:`msaflagopen <msaflagopen_step>`                 | :ref:`MSAOPER <msaoper_reffile>`                 |
 +-------------------------------------------------------+--------------------------------------------------+
 | :ref:`pathloss <pathloss_step>`                       | :ref:`PATHLOSS <pathloss_reffile>`               |
++-------------------------------------------------------+--------------------------------------------------+
+| :ref:`pfpc <pfpc_step>`                               | :ref:`PFPC <pfpc_reffile>`                       |
 +-------------------------------------------------------+--------------------------------------------------+
 | :ref:`photom <photom_step>`                           | :ref:`PHOTOM <photom_reffile>`                   |
 +                                                       +--------------------------------------------------+
@@ -272,6 +276,8 @@ documentation on each reference file.
 +--------------------------------------------------+-------------------------------------------------------+
 | :ref:`PATHLOSS <pathloss_reffile>`               | :ref:`pathloss <pathloss_step>`                       |
 +--------------------------------------------------+-------------------------------------------------------+
+| :ref:`PFPC <pfpc_reffile>`                       | :ref:`pfpc <pfpc_step>`                               |
++--------------------------------------------------+-------------------------------------------------------+
 | :ref:`PHOTOM <photom_reffile>`                   | :ref:`photom <photom_step>`                           |
 +                                                  +-------------------------------------------------------+
 |                                                  | :ref:`wfss_contam <wfss_contam_step>`                 |
@@ -282,7 +288,9 @@ documentation on each reference file.
 +--------------------------------------------------+-------------------------------------------------------+
 | :ref:`PSFMASK <psfmask_reffile>`                 | :ref:`align_refs <align_refs_step>`                   |
 +--------------------------------------------------+-------------------------------------------------------+
-| :ref:`READNOISE <readnoise_reffile>`             | :ref:`jump <jump_step>`                               |
+| :ref:`READNOISE <readnoise_reffile>`             | :ref:`charge_migration <charge_migration_step>`       |
++                                                  +-------------------------------------------------------+
+|                                                  | :ref:`jump <jump_step>`                               |
 +                                                  +-------------------------------------------------------+
 |                                                  | :ref:`ramp_fitting <ramp_fitting_step>`               |
 +--------------------------------------------------+-------------------------------------------------------+
@@ -417,7 +425,7 @@ EXP_TYPE  MIR_MRS             Exposure type.
                               MIR_LRS-SLITLESS, MIR_MRS, MIR_DARK, MIR_FLATIMAGE, MIR_FLATMRS, MIR_CORONCAL, MIR_WFSS
 
                               NIRCam allowed values: NRC_IMAGE, NRC_GRISM, NRC_TACQ, NRC_TACONFIRM, NRC_CORON,
-                              NRC_TSIMAGE, NRC_TSGRISM, NRC_FOCUS, NRC_DARK, NRC_FLAT, NRC_LED
+                              NRC_TSIMAGE, NRC_TSGRISM, NRC_FOCUS, NRC_DARK, NRC_LED
 
                               NIRISS allowed values: NIS_IMAGE, NIS_TACQ, NIS_TACONFIRM, NIS_WFSS, NIS_SOSS, NIS_AMI,
                               NIS_FOCUS, NIS_DARK, NIS_LAMP
@@ -512,6 +520,7 @@ S_MTWCS     Assign moving target WCS
 S_OUTLIR    Outlier detection
 S_PCTFRM    Picture frame correction
 S_PERSIS    Persistence correction
+S_PFPC      Point fixed pattern correction
 S_PHOTOM    Photometric (absolute flux) calibration
 S_PSFALI    Coronagraphic PSF alignment
 S_PSFSTK    Coronagraphic PSF stacking
