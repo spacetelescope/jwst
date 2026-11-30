@@ -40,7 +40,7 @@ def run_nis_wfss_spec2(run_nis_wfss_direct_image3, rtdata_module, resource_track
     rtdata.get_data(spec2_rate)
     rtdata.get_data(spec2_asn)
 
-    # Run spec3 extracting one particular source: it should be clearly centered if
+    # Run spec2 extracting one particular source: it should be clearly centered if
     # tweak is correctly applied
     args = [
         "calwebb_spec2",

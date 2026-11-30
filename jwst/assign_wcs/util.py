@@ -18,11 +18,7 @@ from stcal.alignment.util import (
     compute_s_region_keyword,
     wcs_bbox_from_shape,
 )
-from stdatamodels.jwst.datamodels import (
-    ImageModel,
-    MiriLRSSpecwcsModel,
-    WavelengthrangeModel,
-)
+from stdatamodels.jwst import datamodels as dm
 from stdatamodels.jwst.transforms.models import GrismObject
 from stpipe.exceptions import StpipeExitException
 from tweakwcs.correctors import JWSTWCSCorrector
@@ -382,7 +378,7 @@ def create_grism_bbox(
             raise TypeError(message)
     else:
         # Get the list of extract_orders and lmin, lmax from the ``wavelengthrange`` reference file.
-        with WavelengthrangeModel(reference_files["wavelengthrange"]) as f:
+        with dm.WavelengthrangeModel(reference_files["wavelengthrange"]) as f:
             if "WFSS" not in f.meta.exposure.type:
                 err_text = "Wavelengthrange reference file not for WFSS"
                 log.error(err_text)
@@ -776,7 +772,7 @@ def update_s_region_lrs(model, reference_files):
     reference_files : list
         List of reference files for assign_wcs.
     """
-    refmodel = MiriLRSSpecwcsModel(reference_files["specwcs"])
+    refmodel = dm.MiriLRSSpecwcsModel(reference_files["specwcs"])
 
     v2vert1 = refmodel.meta.v2_vert1
     v2vert2 = refmodel.meta.v2_vert2
@@ -1105,7 +1101,7 @@ def get_mosaic_member_tweak(input_model):
 
     # Try to open the direct image
     try:
-        with ImageModel(direct_file) as direct:
+        with dm.open(direct_file) as direct:
             tweak_table = getattr(direct, "tweak_table", None)
     except FileNotFoundError:
         log.warning(f"Direct image file {direct_file} not found.")
@@ -1113,14 +1109,17 @@ def get_mosaic_member_tweak(input_model):
 
     # Check if there was a tweak table
     if tweak_table is None:
-        log.info("Direct image does not contain WCS tweaks; none applied.")
+        log.info("Direct image has no tweak_table attribute; no WCS tweaks will be applied.")
         return matrix, shift
 
     # Check for a matching visit id
     visit_id = input_model.meta.observation.visit_id
     match_visit = tweak_table["VISIT_ID"] == visit_id
     if not np.any(match_visit):
-        log.info(f"No matching tweak for visit ID {visit_id} in direct image.")
+        log.info(
+            f"No matching tweak for visit ID {visit_id} in direct image tweak_table."
+            " No WCS tweak will be applied."
+        )
         return matrix, shift
 
     matches = tweak_table[match_visit]
