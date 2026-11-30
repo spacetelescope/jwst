@@ -361,7 +361,7 @@ def tsgrism(input_model, reference_files):
         raise ValueError("NRC_TSGRISM mode only supports module A")
 
     # Attempt to catch only DHS exposures on subarray name containing SPECTRA
-    if "SPECTRA" in input_model.meta.subarray.name:
+    if "SPECTRA" in input_model.meta.subarray.name or "DHS" in input_model.meta.subarray.name:
         log.info("Building WCS for DHS data.")
         return dhs(input_model, reference_files)
     elif "GRISMR" not in input_model.meta.instrument.pupil:
