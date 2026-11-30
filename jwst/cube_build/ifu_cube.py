@@ -817,7 +817,7 @@ class IFUCubeData:
             self.spaxel_iflux,
             self.spaxel_var,
             self.spaxel_dq,
-            None,
+            None,  # spaxel_exposure_counter
             self.instrument,
             self.cube_wcs.rot_angle,
             self.coord_system,
@@ -827,7 +827,7 @@ class IFUCubeData:
             self.rois,
             self.roiw,
             self.roiw_table,
-            None,
+            None,  # slit_frac
             self.output_name,
         )
 

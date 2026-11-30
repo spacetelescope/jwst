@@ -3,7 +3,7 @@ Module for building 3D spectral cubes from Micro-Shutter Array (MSA) data.
 
 This module defines the `SlitCubeBuildStep`, which processes individual 2D slit spectra
 from JWST MSA observations, maps them into a 3D spaxel grid, and constructs an output
-spectral cube[cite: 1].
+spectral cube.
 """
 
 import logging
@@ -49,7 +49,7 @@ class SlitCubeBuildStep(Step):
 
     def process(self, input_data):
         """
-        Build an spectral  cube from overlapping MSA slitlet stepped data.
+        Build an spectral  cube from overlapping MSA slitlet stepped data using 3D drizzle method.
 
         This is the controlling routine for building MSA spectral cubes.
         It loads and sets the various input data and parameters needed by
@@ -75,6 +75,7 @@ class SlitCubeBuildStep(Step):
         Returns
         -------
         slit_cube :  str, `~stdatamodels.jwst.datamodels.IFUCubeModel`
+           Output data model holding the 3D spectral cube.
         """
         log.info("Starting MSA Cube Building Step")
 
@@ -85,9 +86,7 @@ class SlitCubeBuildStep(Step):
 
         # For all parameters convert to a standard format
         # Report read in values to screen
-
-        if not self.coord_system.islower():
-            self.coord_system = self.coord_system.lower()
+        self.normalize_parameters()
 
         if self.variance_weighting == "readnoise":
             readnoise_weight = 1
@@ -104,34 +103,6 @@ class SlitCubeBuildStep(Step):
             log.info(f"Setting minimum wavelength of spectral cube to: {self.wavemin}")
         if self.wavemax is not None:
             log.info(f"Setting maximum wavelength of spectral cube to: {self.wavemax}")
-
-        # check that if self.nspax_x or self.nspax_y is provided they must be odd numbers
-        if self.nspax_x is not None:
-            if self.nspax_x % 2 == 0:
-                log.info(f"Input nspax_x must be an odd number {self.nspax_x}")
-                self.nspax_x = self.nspax_x + 1
-                log.info(f"Updating nspa by 1. New value {self.nspax_x}")
-
-        if self.nspax_y is not None:
-            if self.nspax_y % 2 == 0:
-                log.info(f"Input nspax_y must be an odd number {self.nspax_y}")
-                self.nspax_y = self.nspax_y + 1
-                log.info(f"Updating nspax_y by 1. New value {self.nspax_y}")
-
-        # valid coord_system:
-        # 1. skyalign (ra dec) (aka world)
-        # 2. msaalign (msa cube aligned with slicer plane/ MRS local coord system)
-
-        if self.coord_system == "world":  # world and skyalign are the same things
-            self.coord_system = "skyalign"
-
-        log.info(f"Coordinate system to use: {self.coord_system}")
-
-        if self.slit_frac != 1.0:
-            if self.slit_frac <= 0 or self.slit_frac > 1.0:
-                log.info(f"Slit_frac must be between 0 to 1. It was set to  {self.slit_frac}")
-                log.warning("Redefining slit_frac to 1.0")
-                self.slit_frac = 1.0
 
         # Read in the input data and make a copy as needed.
         input_model = self.prepare_output(input_data)
@@ -247,6 +218,35 @@ class SlitCubeBuildStep(Step):
             input_model.close()
 
         return slit_cube
+
+    def normalize_parameters(self):
+        """
+        Normalize user-supplied step parameters.
+
+        - Lowercase ``coord_system`` and map ``"world"`` to ``"skyalign"``.
+        - Bump an even ``nspax_x`` or ``nspax_y`` up to the next odd number.
+        - Reset ``slit_frac`` to 1.0 if it is outside (0, 1].
+        """
+        if not self.coord_system.islower():
+            self.coord_system = self.coord_system.lower()
+        if self.coord_system == "world":  # world and skyalign are the same thing
+            self.coord_system = "skyalign"
+        log.info(f"Coordinate system to use: {self.coord_system}")
+
+        if self.nspax_x is not None and self.nspax_x % 2 == 0:
+            log.info(f"Input nspax_x must be an odd number {self.nspax_x}")
+            self.nspax_x = self.nspax_x + 1
+            log.info(f"Updating nspax_x by 1. New value {self.nspax_x}")
+
+        if self.nspax_y is not None and self.nspax_y % 2 == 0:
+            log.info(f"Input nspax_y must be an odd number {self.nspax_y}")
+            self.nspax_y = self.nspax_y + 1
+            log.info(f"Updating nspax_y by 1. New value {self.nspax_y}")
+
+        if self.slit_frac <= 0 or self.slit_frac > 1.0:
+            log.info(f"Slit_frac must be between 0 to 1. It was set to {self.slit_frac}")
+            log.warning("Redefining slit_frac to 1.0")
+            self.slit_frac = 1.0
 
     def organize_source(self, model):
         """
