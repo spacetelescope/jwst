@@ -60,7 +60,7 @@ The ``wfss_contam`` step uses the following optional arguments.
 ``--save_pdt`` (bool, default=False)
   Save newly computed PDT tables to a cache in ``--pdt_directory`` for reuse.
   If ``--force_recompute_pdt`` is set to ``True``, saving will overwrite the existing cache
-  with a warning.  If a cache is found and ``--force_recompute_pdt`` is not set, the step
+  with a warning.  If a cache is found and ``--force_recompute_pdt`` is ``False``, the step
   will reuse the existing PDT tables and ``--save_pdt`` will have no effect.
 
 ``--force_recompute_pdt`` (bool, default=False)
