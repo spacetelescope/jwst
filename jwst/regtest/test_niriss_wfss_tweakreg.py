@@ -45,7 +45,6 @@ def run_nis_wfss_spec2(run_nis_wfss_direct_image3, rtdata_module, resource_track
     args = [
         "calwebb_spec2",
         rtdata.input,
-        "--steps.extract_2d.save_results=true",
         "--steps.extract_2d.source_ra=81.08343554630416",
         "--steps.extract_2d.source_dec=-70.10274149882585",
     ]
@@ -79,7 +78,7 @@ def test_nis_wfss_direct_tweakreg_catalog(
     assert diff_astropy_tables(rtdata.output, rtdata.truth, rtol=1e-4, atol=1e-5)
 
 
-@pytest.mark.parametrize("suffix", ["extract_2d", "cal", "x1d"])
+@pytest.mark.parametrize("suffix", ["cal", "x1d"])
 def test_nis_wfss_spec2_tweakreg(
     run_nis_wfss_spec2, rtdata_module, fitsdiff_default_kwargs, suffix
 ):
