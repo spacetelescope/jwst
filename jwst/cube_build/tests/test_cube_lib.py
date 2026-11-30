@@ -183,6 +183,15 @@ class TestSetWcsNspax:
         assert np.isclose(wcs.crpix1, (wcs.naxis1 + 1) / 2)
         assert np.isclose(wcs.crpix2, (wcs.naxis2 + 1) / 2)
 
+    def test_even_nspax_rounded_up_to_odd(self):
+        """Even nspax_x/nspax_y must give the next odd naxis1/naxis2."""
+        kw = _make_cube_wcs_kwargs()
+        kw["nspax_x"] = 10
+        kw["nspax_y"] = 8
+        wcs = cube_lib.set_wcs(**kw)
+        assert wcs.naxis1 == 11
+        assert wcs.naxis2 == 9
+
 
 # ---------------------------------------------------------------------------
 # set_wcs and non-linear wavelength path
@@ -204,6 +213,7 @@ class TestSetWcsNonLinearWave:
         assert wcs.crpix3 == 1.0
         assert wcs.linear_wave is False
         np.testing.assert_allclose(wcs.zcoord, wave_table)
+        assert len(wcs.cdelt3_normal) == wcs.naxis3
 
 
 # ---------------------------------------------------------------------------
@@ -277,6 +287,10 @@ class TestFindSpaxelFlux:
         np.testing.assert_allclose(var_out[1], 25.0 / 5.0**2)
         np.testing.assert_allclose(flux_out[2], 200.0 / 10.0)
         np.testing.assert_allclose(var_out[2], 400.0 / 10.0**2)
+
+        # zero-iflux spaxel untouched
+        assert flux_out[0] == 777.0
+        assert var_out[0] == 555.0
 
     def test_unit_weight_leaves_flux_unchanged(self):
         """When weight == 1 and iflux > 0, flux and var are unscaled."""
