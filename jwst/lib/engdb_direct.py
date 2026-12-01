@@ -79,8 +79,14 @@ class EngdbDirect(EngdbABC):
 
         self.set_session()
 
-        response = self._session.get("".join([self.base_url, ENGDB_METADATA]), timeout=self.timeout)
-        response.raise_for_status()
+        # Aliveness check
+        # New DAAPI endpoint does not have compatible query - skip this for now.
+        # If connection is bad, will we not see failures until downstream queries 404?
+
+        # response = self._session.get(
+        #     "".join([self.base_url, ENGDB_METADATA]), timeout=self.timeout
+        # )
+        # response.raise_for_status()
 
     def configure(self, base_url=None):
         """
