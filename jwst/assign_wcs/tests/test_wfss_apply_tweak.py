@@ -123,7 +123,7 @@ def test_get_mosaic_member_tweak_no_table(caplog, wfss_model, direct_image_no_tw
     matrix, shift = get_mosaic_member_tweak(wfss)
     assert matrix is None
     assert shift is None
-    assert "Direct image does not contain WCS tweaks" in caplog.text
+    assert "Direct image has no tweak_table attribute" in caplog.text
 
 
 def test_apply_mosaic_member_tweak(wfss_model, direct_image, tweak_table_rows, image_pipeline):
