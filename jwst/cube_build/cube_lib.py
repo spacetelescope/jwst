@@ -254,6 +254,7 @@ def check_cube_size(naxis1, naxis2, naxis3, limit):
         log.warning(msg)
         warnings.warn(msg, RuntimeWarning, stacklevel=2)
 
+
 def set_wcs(
     corner_ra,
     corner_dec,
