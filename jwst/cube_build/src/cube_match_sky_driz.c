@@ -156,9 +156,9 @@ match_driz(
     // spaxel_weight : return value of combined weights
     // spaxel_var : return value of weighted combined variance
     // spaxel_iflux :return value of weighted combined iweighting map
-    // spaxel_dq :return value of combined dq (saturated and do_not_use)'
-    // spaxel_exposure_counter :return value of counter for number of unique exposures falling on
-    // spaxel
+    // spaxel_dq :return value of combined dq (saturated and do_not_use)
+    // spaxel_exposure_counter :return value of counter for the number of unique exposures
+    //   falling on a spaxel
 
     int k, j, ix1, ix2, iy1, iy2, iw1, iw2;
     int nxy, ix, iy, iw, index_xy, index_cube;
@@ -304,7 +304,6 @@ match_driz(
                         ybot = yc[iy] - cdelt2 * 0.5;
                         ytop = yc[iy] + cdelt2 * 0.5;
 
-                        // index_xy = iy * nx + ix;
                         if (xleft < xmax && xright > xmin && ybot < ymax && ytop > ymin) {
 
                             index_xy = iy * nx + ix;
@@ -604,10 +603,9 @@ cube_wrapper_driz(PyObject *module, PyObject *args)
 fail_counter:
     Py_XDECREF(spaxel_exposure_counter_arr);
     free(spaxel_exposure_counter);
-    // if (!PyErr_Occurred()) {
-    //     PyErr_SetString(PyExc_MemoryError, "Unable to allocate memory for counter array.");
-    //  }
-    // goto cleanup;
+    if (!PyErr_Occurred()) {
+        PyErr_SetString(PyExc_MemoryError, "Unable to allocate memory for counter array.");
+    }
 
 fail:
     Py_XDECREF(spaxel_flux_arr);
@@ -726,9 +724,6 @@ PyInit_cube_match_sky_driz(void)
     if (m == NULL) {
         return NULL;
     }
-
-    // Initialize NumPy API array (crucial before any array utility is called)
-    // import_array();
 
     return m;
 }
