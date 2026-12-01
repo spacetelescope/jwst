@@ -193,6 +193,7 @@ _calculated_suffixes = {
     "saturationstep",
     "skymatch",
     "skymatchstep",
+    "slit_cube_build",
     "slitcubebuildstep",
     "source_catalog",
     "sourcecatalogstep",
