@@ -123,6 +123,7 @@ class MSACubeData:
 
         num = len(self.source["slit_models"])
         log.info(f"Number of slits:  {num}")
+        rotation_found = False
 
         for i in range(num):
             slit = self.source["slit_models"][i]
@@ -138,7 +139,6 @@ class MSACubeData:
             good_data = np.where(~bad1 & ~bad2)
             lam = lam[good_data]
 
-            rotation_found = False
             # Use the first slit with enough valid data to determine the rotation angle.
             # The first slit is not always usable — it may have no valid wavelength data.
             use_for_rotation = (lam.size > min_valid_lam_size) and not rotation_found
@@ -221,7 +221,7 @@ class MSACubeData:
         # If the user has not set a wavemin value, then check that the one determined from the data
         # is not larger than the value given in the reference file.
         else:
-            if self.wavemin_ref < final_lam_min:
+            if final_lam_min < self.wavemin_ref:
                 final_lam_min = (
                     self.wavemin_ref
                 )  # TODO Check with NIRSPEC if we should have this check
@@ -306,7 +306,7 @@ class MSACubeData:
             spaxel_z = self.spaxel_z
             spaxel_x = self.spaxel_x
             spaxel_y = self.spaxel_y
-            debug_spaxel_index = spaxel_z * (nxyplane) + spaxel_y * self.naxis1 + spaxel_x
+            debug_spaxel_index = spaxel_z * (nxyplane) + spaxel_y * self.cube_wcs.naxis1 + spaxel_x
             log.info(
                 f"Printing debug information for cube spaxel:  {spaxel_x} {spaxel_y} {spaxel_z}"
             )
@@ -337,11 +337,12 @@ class MSACubeData:
                 delta_pixel,
             ) = results
 
-            npt = flux.size
             # Check that the slit has valid pixels
-            if npt > 0:
-                cdelt3_mean = np.nanmean(self.cube_wcs.cdelt3_normal)
-                xi1, eta1, xi2, eta2, xi3, eta3, xi4, eta4 = corner
+            if flux.size == 0:
+                continue
+
+            cdelt3_mean = np.nanmean(self.cube_wcs.cdelt3_normal)
+            xi1, eta1, xi2, eta2, xi3, eta3, xi4, eta4 = corner
 
             linear = 1
             dummy = x_array.copy()  # place holder needed for cube_build - valid for IFU data
