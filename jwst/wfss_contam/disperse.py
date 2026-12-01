@@ -2,12 +2,13 @@ import logging
 import multiprocessing as mp
 from contextlib import nullcontext
 
+import asdf
 import numpy as np
 from astropy.modeling.mappings import Mapping
 from scipy.interpolate import interp1d
 
 from jwst.lib.winclip import get_clipped_pixels
-from jwst.wfss_contam.pdt_fileio import open_pdt_part, write_pdt_to_files
+from jwst.wfss_contam.pdt_fileio import write_pdt_to_files
 from jwst.wfss_contam.sens1d import create_1d_sens
 
 log = logging.getLogger(__name__)
@@ -80,7 +81,8 @@ def _collect_outputs_by_source(xs, ys, counts, source_ids, pixel_idx_ptr, model_
     counts : ndarray
         Count rates of dispersed pixels
     source_ids : ndarray
-        Scalar source ID for a cached part, or source IDs per input pixel.
+        Per-pixel source ID, or, if a single source is being processed, a scalar.
+        If an array, must be sorted (non-decreasing) by source ID.
     pixel_idx_ptr : ndarray
         Contribution slice boundaries for the input pixels.
     model_counts : list of ndarray, optional
@@ -93,18 +95,12 @@ def _collect_outputs_by_source(xs, ys, counts, source_ids, pixel_idx_ptr, model_
     """
     model_counts = () if model_counts is None else model_counts
     if source_ids.ndim == 0:
+        # Single source here - expand to a trivial slice to look like the multi-source case
         source_slices = [(source_ids.item(), slice(None))]
     else:
-        if np.any(source_ids[1:] < source_ids[:-1]):
-            contribution_ids = np.repeat(source_ids, np.diff(pixel_idx_ptr))
-            sort_idx = np.argsort(contribution_ids, kind="stable")
-            source_ids = contribution_ids[sort_idx]
-            xs, ys, counts = xs[sort_idx], ys[sort_idx], counts[sort_idx]
-            model_counts = [model[sort_idx] for model in model_counts]
-            pixel_idx_ptr = np.arange(len(counts) + 1)
-
-        starts = np.r_[0, np.flatnonzero(source_ids[1:] != source_ids[:-1]) + 1]
-        boundaries = pixel_idx_ptr[np.r_[starts, len(source_ids)]]
+        starts = np.insert(np.flatnonzero(source_ids[1:] != source_ids[:-1]) + 1, 0, 0)
+        boundaries = pixel_idx_ptr[np.append(starts, len(source_ids))]
+        # (source_id, slice) pairs for each contiguous block of pixels belonging to the same source
         source_slices = zip(
             source_ids[starts],
             map(slice, boundaries[:-1], boundaries[1:]),
@@ -243,7 +239,9 @@ def disperse(
     ys : ndarray
         Flat array of Y coordinates of pixels in the direct image
     source_ids_per_pixel : int array
-        Source IDs of the input pixels in the segmentation map
+        Source IDs of the input pixels in the segmentation map. Must be sorted
+        (non-decreasing) by source ID, e.g. as produced by
+        `~jwst.wfss_contam.observations.Observation.chunk_sources`.
     order : int
         Spectral order number
     lambdas : ndarray
@@ -264,10 +262,17 @@ def disperse(
     Returns
     -------
     dict
-        Dictionary containing a slitlessutils-like pixel dispersion table.
+        Dictionary containing a pixel dispersion table.
+
+    Raises
+    ------
+    ValueError
+        If ``source_ids_per_pixel`` is not sorted by source ID.
     """
     input_xy = np.column_stack((xs, ys))
     source_ids_per_pixel = np.asarray(source_ids_per_pixel)
+    if np.any(source_ids_per_pixel[1:] < source_ids_per_pixel[:-1]):
+        raise ValueError("source_ids_per_pixel must be sorted by source ID")
     n_input_sources = np.unique(source_ids_per_pixel).size
     log.debug(
         f"{mp.current_process()} dispersing {n_input_sources} "
@@ -340,6 +345,7 @@ def disperse(
     # that each pixel contributes to the final grism image.
     # The resulting x, y coordinate pairs are non-unique: there are multiple wavelengths
     # that contribute to each pixel.
+    # Transpose to (n_pixels, n_lam) so get_clipped_pixels outputs will return sorted
     padding = 1
     xs, ys, areas, index = get_clipped_pixels(
         np.ascontiguousarray(x0s.T),
@@ -352,12 +358,15 @@ def disperse(
     )
     del x0s, y0s
 
+    # get_clipped_pixels treats its (n_pixels, n_lam) inputs as flattened in C order,
+    # so `index` decomposes into a (pixel, wavelength) pair.
+    # Use that to figure out pixel_idx_ptr cheaply
     pixel_idx, lam_idx = np.divmod(index, nlam)
     pixel_idx_ptr = np.empty(n_pixels + 1, dtype=np.intp)
     pixel_idx_ptr[0] = 0
     np.cumsum(np.bincount(pixel_idx, minlength=n_pixels), out=pixel_idx_ptr[1:])
 
-    # this is basically a slitlessutils-style Pixel Dispersion Table (PDT)
+    # this is basically a slitlessutils-style Pixel Dispersion Table (PDT).
     # pixel_idx_ptr is an array of length n_pixels + 1 that points to the start of each pixel's
     # contributions in the flattened arrays grism_xy, wavelength_index, and fractional_area.
     geometry = {
@@ -385,11 +394,13 @@ def contam_model(
     Parameters
     ----------
     pdt : dict
-        Pre-computed table storing mapping between direct image pixels and
+        Pre-computed PDT dictionary storing mapping between direct image pixels and
         corresponding dispersed position, wavelength, and fractional area.
     fluxes : ndarray
-        Direct image fluxes in MJy/sr, with shape (N, n_pixels), aligned
-        with the input pixels in the PDT. Use N=1 for a flat SED.
+        Fluxes of the pixels in the direct image corresponding to the input pixel values
+        in the PDT, in units of MJy/sr. Has shape (N, n_pixels), where N is the number
+        of photometric bands; use N=1 for a flat (wavelength-independent) SED. Note in that
+        case the array must still be 2-D.
     band_wavelengths : ndarray
         Central wavelengths (in microns) of each photometric band in
         ``fluxes`` (shape (N,)).  Fluxes are linearly interpolated onto the internal
@@ -511,7 +522,10 @@ def disperse_and_model(
         outside the covered wavelength range. For a flat SED this can be any length-1 array,
         as it is not used with N=1.
     source_ids_per_pixel : int array
-        Source IDs of the input pixels in the segmentation map
+        Source IDs of the input pixels in the segmentation map. Must be sorted
+        (non-decreasing) by source ID, e.g. as produced by
+        `~jwst.wfss_contam.observations.Observation.chunk_sources`. Ignored
+        when ``cached_part`` is provided.
     order : int
         Spectral order number
     lambdas : ndarray
@@ -570,8 +584,8 @@ def disperse_and_model(
             written_parts = write_pdt_to_files(geometry, pdt_directory, source_parts)
         geometry_context = nullcontext(geometry)
     else:
-        source_id, path = cached_part
-        geometry_context = open_pdt_part(path, order, source_id)
+        _source_id, path = cached_part
+        geometry_context = asdf.open(path)
 
     with geometry_context as geometry:
         outputs_by_source = contam_model(

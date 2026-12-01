@@ -35,7 +35,7 @@ class WfssContamStep(Step):
         interp_wl_oversample = float(default=None)  # Oversampling factor for the trace lookup table's wavelength grid; None matches the grid specified by wl_oversample
         save_pdt = boolean(default=False)  # Save pixel dispersion tables for reuse
         force_recompute_pdt = boolean(default=False)  # Ignore any existing pixel dispersion table cache
-        pdt_directory = string(default=None)  # Defaults to <input root>_pdt under output_dir
+        pdt_directory = string(default=None)  # Location to save PDT files. Defaults to <input root>_pdt under output_dir
     """  # noqa: E501
 
     reference_file_types = ["photom", "wavelengthrange"]

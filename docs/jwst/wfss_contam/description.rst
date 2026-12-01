@@ -108,7 +108,7 @@ for each source will be saved.
 In short, the PDT stores the solution to the dispersion computation for each input direct-image pixel
 and wavelength. That is, for each input direct-image pixel and each wavelength, the PDT contains
 the corresponding dispersed pixel coordinates and the fractional area contribution of each dispersed pixel.
-These can be large on-disk, especially for NIRCam where the resolution is highest: the total file size
+These can be large on-disk, especially for NIRCam where the spectral resolution is R~1500: the total file size
 for all dispersed sources for test dataset ``jw04043001001_02101_00001_nrcblong``, which is a fairly dense
 field but not an outlier, takes up ~35 GB on disk.  Nevertheless, saving the PDT can be useful to speed up
 runtime when either experimenting with multiple different flux models (requiring re-running the step
@@ -118,11 +118,13 @@ use it to avoid recomputing the PDT from scratch.  To force recomputing the PDT
 (for example, if the direct image, segmentation map, or wavelength sampling has been modified),
 the parameter ``--force_recompute_pdt`` should be set to ``True``.
 
-By default, the PDT folder is named with the same stem as the filename and the
+By default, the PDT folder is named with the same stem as the input rate file and the
 suffix ``_pdt``, e.g., ``jw04043001001_02101_00001_nrcblong_pdt/``. The parameter ``--pdt_directory`` can
 be used to specify a different directory. This folder will contain one subdirectory per spectral order
 modeled, with each subdirectory containing the PDTs for the sources in that order as ASDF files,
-as well as a ``manifest.json`` file.
+as well as a ``manifest.json`` file.  If ``--pdt_directory`` is specified, it will ignore ``--output_dir``.
+If ``--pdt_directory`` is left unspecified, the PDT will be saved at the default directory name
+within the output directory, i.e. ``<output_dir>/<input root>_pdt``.
 
 The ``manifest.json`` file is mainly used to figure out what PDTs to load for each source and direct-image
 pixels. It has the following structure:

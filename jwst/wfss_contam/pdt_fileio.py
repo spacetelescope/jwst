@@ -1,12 +1,11 @@
 import json
 import tempfile
-from contextlib import contextmanager
 from pathlib import Path
 
 import asdf
 import numpy as np
 
-__all__ = ["write_pdt_to_files", "load_pdt_manifest", "open_pdt_part"]
+__all__ = ["write_pdt_to_files", "load_pdt_manifest"]
 
 
 def _storage_uint(values, dtype):  # numpydoc ignore:RT01
@@ -14,14 +13,14 @@ def _storage_uint(values, dtype):  # numpydoc ignore:RT01
     return values.astype(dtype, copy=True)
 
 
-def write_pdt_to_files(geometry, directory, source_parts):
+def write_pdt_to_files(pdt, directory, source_parts):
     """
-    Disperse a single chunk and then write a PDT for each source in the chunk to disk.
+    Write a PDT for each source in the chunk to disk.
 
     Parameters
     ----------
-    geometry : dict
-        Geometry dictionary returned by the `disperse` function.
+    pdt : dict
+        PDT dictionary containing the geometry arrays for all sources in the chunk.
     directory : str or Path
         Directory where the PDT files will be written.
     source_parts : dict
@@ -30,18 +29,17 @@ def write_pdt_to_files(geometry, directory, source_parts):
     Returns
     -------
     files : dict
-        Source IDs mapped to written part filenames and their input pixel coordinates.
+        Source IDs mapped to filenames for each part and direct-image pixel x,y coordinates,
+        i.e., the stuff that ends up in the manifest.
     """
     files = {source_id: [] for source_id in source_parts}
 
-    order = geometry["order"]
-    wavelength = geometry["wavelength"]
-    source_ids, starts, sizes = np.unique(
-        geometry["source_id"], return_index=True, return_counts=True
-    )
+    order = pdt["order"]
+    wavelength = pdt["wavelength"]
+    source_ids, starts, sizes = np.unique(pdt["source_id"], return_index=True, return_counts=True)
     for source_id, start, size in zip(source_ids, starts, sizes, strict=True):
         stop = start + size
-        pointers = geometry["pixel_idx_ptr"][start : stop + 1]
+        pointers = pdt["pixel_idx_ptr"][start : stop + 1]
         first, last = int(pointers[0]), int(pointers[-1])
         if first == last:
             continue
@@ -54,22 +52,26 @@ def write_pdt_to_files(geometry, directory, source_parts):
         temporary_path = None
         try:
             with tempfile.NamedTemporaryFile(dir=directory, suffix=".tmp", delete=False) as handle:
+                # Create a temp file, which gets renamed to the final filename
+                # once writing is complete.
+                # This avoids leaving a corrupted file if writing doesn't complete.
                 temporary_path = Path(handle.name)
                 tree = {
                     "source_id": int(source_id),
                     "wavelength": wavelength.astype(np.float32),
                     "spectral_order": int(order),
-                    "input_xy": geometry["input_xy"][start:stop][has_contributions],
+                    "input_xy": pdt["input_xy"][start:stop][has_contributions],
                     "pixel_idx_ptr": _storage_uint(compact_pointers, np.uint32),
-                    "grism_xy": _storage_uint(geometry["grism_xy"][first:last], np.uint16),
+                    "grism_xy": _storage_uint(pdt["grism_xy"][first:last], np.uint16),
                     "wavelength_index": _storage_uint(
-                        geometry["wavelength_index"][first:last], np.uint16
+                        pdt["wavelength_index"][first:last], np.uint16
                     ),
-                    "fractional_area": geometry["fractional_area"][first:last].astype(np.float32),
+                    "fractional_area": pdt["fractional_area"][first:last].astype(np.float32),
                 }
                 with asdf.AsdfFile(tree) as table:
                     # writing checksums is slow
                     table.write_to(handle.file, write_checksums=False)
+            # move temp file to final filename
             temporary_path.replace(filename)
         finally:
             if temporary_path is not None:
@@ -81,7 +83,7 @@ def write_pdt_to_files(geometry, directory, source_parts):
 
 def load_pdt_manifest(directory, order, selected_ids):
     """
-    Read the order manifest without loading the contribution arrays.
+    Read the manifest to figure out which parts exist for the selected sources.
 
     Parameters
     ----------
@@ -89,13 +91,13 @@ def load_pdt_manifest(directory, order, selected_ids):
         Directory containing the completed order manifest and its ASDF files.
     order : int
         Expected spectral order of the cached parts.
-    selected_ids : iterable of int
+    selected_ids : list
         Sources to load from the cache.
 
     Returns
     -------
     wavelength : ndarray
-        Full-precision order wavelength grid.
+        The wavelength grid.
     parts : list of tuple
         Source IDs, paths, and input pixel coordinates for the selected parts.
     """
@@ -116,13 +118,3 @@ def load_pdt_manifest(directory, order, selected_ids):
         for part in sources[str(source_id)]:
             parts.append((source_id, directory / part["filename"], part["input_xy"]))
     return wavelength, parts
-
-
-@contextmanager
-def open_pdt_part(path, order, source_id):
-    """Keep a source part open while its lazily loaded geometry is used."""
-    with asdf.open(path, lazy_load=True) as table:
-        geometry = table.tree
-        if geometry["spectral_order"] != order or geometry["source_id"] != source_id:
-            raise ValueError(f"PDT source or spectral order does not match manifest: {path}")
-        yield geometry

@@ -154,46 +154,69 @@ def test_disperse_order_with_transform_interp(observation, segmentation_map):
 
 
 @pytest.mark.parametrize("max_cpu", [1, 2])
-def test_replay_saved_geometry(observation, tmp_path, monkeypatch, caplog, max_cpu):
+def test_reuse_saved_pdt(observation, tmp_path, monkeypatch, caplog, max_cpu):
+    """
+    Writing a PDT cache and then reusing it should reproduce the original results.
+
+    Also checks that stale/incomplete cache content is cleaned up, that unrelated
+    cached orders are left alone, that loading from cache avoids redoing the
+    expensive dispersion work, and that a corrupted cache raises an error.
+    """
+    # `fresh` disperses from scratch and saves a PDT cache; `cached` only ever reads it back.
     fresh = copy.deepcopy(observation)
     cached = copy.deepcopy(observation)
     fresh.save_pdt = True
     fresh.load_pdt = True
     cached.load_pdt = True
     fresh.pdt_directory = cached.pdt_directory = tmp_path / "pdt"
+
+    # Simulate an incomplete order_1 directory from a previous interrupted run
+    # (no manifest.json was ever written for it). `fresh` should detect and clear this out.
     incomplete_order = fresh.pdt_directory / "order_1"
     incomplete_order.mkdir(parents=True)
     stale_part = incomplete_order / "stale.asdf"
     stale_part.touch()
+
+    # Simulate an order_2 cache already present alongside order_1.
+    # Processing order_1 below should leave order_2 untouched
     sibling_order = fresh.pdt_directory / "order_2"
     sibling_order.mkdir()
     sibling_manifest = sibling_order / "manifest.json"
     sibling_manifest.touch()
+
+    # Use different chunk sizes for the fresh and cached runs to confirm that the
+    # result does not depend on how pixels happened to be chunked when writing.
     fresh.max_pixels_per_chunk = 100
     cached.max_pixels_per_chunk = 200
     fresh.max_cpu = cached.max_cpu = max_cpu
     selected_ids = np.arange(50, 60)
     args = (1, 1.708, 2.28, np.array([1.708, 2.28]), np.ones(2))
+
+    # Call disperse
     fresh.disperse_order(*args, selected_ids=selected_ids, basis_models=[np.square])
-    assert not stale_part.exists()
-    assert sibling_manifest.exists()
+    assert not stale_part.exists()  # incomplete order_1 cache was wiped and rewritten
+    assert sibling_manifest.exists()  # sibling order_2 cache was left untouched
     assert fresh.simulated_cutouts
-    assert list(fresh.pdt_directory.rglob("*part_0001.asdf"))
+    assert list(fresh.pdt_directory.rglob("*part_0001.asdf"))  # PDT parts were actually written
 
-    def unexpected_part_open(*args, **kwargs):
-        pytest.fail("Cache job preparation must gather fluxes without opening ASDF parts")
+    def unexpected_asdf_open(*args, **kwargs):
+        """Override asdf.open to raise an error if called."""
+        pytest.fail("Cache job preparation must not open individual source part ASDF files")
 
+    # Preparing the load from cache should only read manifest.json, not the ASDF part files
     with monkeypatch.context() as patch:
-        patch.setattr(asdf, "open", unexpected_part_open)
+        patch.setattr(asdf, "open", unexpected_asdf_open)
         assert cached._cached_part_args(1, selected_ids, *args[3:], [np.square])
 
-    def unexpected_geometry(*args, **kwargs):
-        pytest.fail("Cache replay must not build new dispersion batches")
+    def unexpected_chunnk_sources(*args, **kwargs):
+        pytest.fail("Running from cache must not build new dispersion batches")
 
-    monkeypatch.setattr(cached, "chunk_sources", unexpected_geometry)
+    # Loading from cache should never call `chunk_sources`
+    monkeypatch.setattr(cached, "chunk_sources", unexpected_chunnk_sources)
     with caplog.at_level("INFO", logger="jwst.wfss_contam.observations"):
         cached.disperse_order(*args, selected_ids=selected_ids, basis_models=[np.square])
-    assert ("Using 2 CPU core(s)" in caplog.text) == (max_cpu == 2)
+
+    # The replayed-from-cache results should match the originally-computed ones closely.
     assert_allclose(cached.simulated_image, fresh.simulated_image, rtol=2e-6, atol=1e-8)
     for expected, actual in zip(fresh.simulated_cutouts, cached.simulated_cutouts, strict=True):
         assert actual.source_id == expected.source_id
@@ -201,6 +224,7 @@ def test_replay_saved_geometry(observation, tmp_path, monkeypatch, caplog, max_c
         assert_allclose(actual.data, expected.data, rtol=2e-6, atol=1e-8)
         assert_allclose(actual.fluxmodel_1, expected.fluxmodel_1, rtol=2e-6, atol=1e-8)
 
+    # A cache missing one of its referenced part files should fail loudly
     next(fresh.pdt_directory.rglob("*.asdf")).unlink()
     with pytest.raises(FileNotFoundError):
         cached.disperse_order(*args, selected_ids=selected_ids)

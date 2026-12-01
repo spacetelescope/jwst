@@ -673,6 +673,12 @@ def contam_corr(
         exactly matches the dispersal wavelength grid, allowing wavelength-axis
         interpolation to be skipped entirely when evaluating the PDT. Only
         used if ``interp_spacing`` is not None.
+    save_pdt : bool, optional
+        Whether to save the pixel dispersion table (PDT) to ``pdt_directory`` for reuse.
+    load_pdt : bool, optional
+        Whether to reuse a PDT cache already present in ``pdt_directory``.
+    pdt_directory : str or Path, optional
+        Location of the PDT cache. Required when ``save_pdt`` or ``load_pdt`` is True.
 
     Returns
     -------
@@ -681,7 +687,15 @@ def contam_corr(
         each slit's ``contamcorr_data`` attribute. The original ``data`` arrays are unchanged.
     simul_model : `~stdatamodels.jwst.datamodels.ImageModel`
         Full-frame simulated image of the grism exposure
+
+    Raises
+    ------
+    ValueError
+        If ``pdt_directory`` is None while ``save_pdt`` or ``load_pdt`` is True.
     """
+    if (save_pdt or load_pdt) and pdt_directory is None:
+        raise ValueError("pdt_directory is required when saving or loading a PDT cache")
+
     max_available_cores = multiprocessing.cpu_count()
     # don't worry about case where nchunks < ncpus; just set nchunks large for now
     ncpus = compute_num_cores(max_cores, 1e10, max_available_cores)

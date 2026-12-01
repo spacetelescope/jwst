@@ -3,7 +3,6 @@ import json
 import logging
 import multiprocessing as mp
 import shutil
-import tempfile
 import time
 import warnings
 from pathlib import Path
@@ -140,6 +139,13 @@ def _chunk_bounds_keep_sources_together(sorted_source_ids, max_pixels):
     Respect a maximum pixel limit, and keep sources together within a single chunk
     unless they are larger than that limit.
 
+    Parameters
+    ----------
+    sorted_source_ids : ndarray
+        Array of sorted source IDs per direct-image pixel.
+    max_pixels : int
+        Maximum number of pixels allowed per chunk.
+
     Returns
     -------
     list
@@ -219,15 +225,17 @@ class Observation:
         save_pdt : bool
             Whether to save the PDT files to disk.
         load_pdt : bool
-            Whether to reuse geometry for orders with a completed PDT manifest.
+            Whether to reuse PDT if it already exists.
         pdt_directory : str or Path, optional
-            Location of the PDT cache. Required when loading.
+            Location of the PDT cache. Required when ``save_pdt`` or ``load_pdt`` is True.
         """
-        if load_pdt and pdt_directory is None:
-            raise ValueError("pdt_directory is required when loading a PDT cache")
+        if (save_pdt or load_pdt) and pdt_directory is None:
+            raise ValueError("pdt_directory is required when saving or loading a PDT cache")
         self.save_pdt = save_pdt
         self.load_pdt = load_pdt
         self.pdt_directory = pdt_directory
+        # _pdt_run_directory is absolute path of pdt_directory. It's given a non-None value in
+        # the first call to _make_pdt_directory for the first spectral order.
         self._pdt_run_directory = None
         if boundaries is None:
             boundaries = []
@@ -297,7 +305,7 @@ class Observation:
         transform_interp=None,
     ):
         """
-        Pack whole sources into bounded batches, splitting only oversized sources.
+        Chunk the sources into groups of up to max_pixels, splitting only oversized sources.
 
         Parameters
         ----------
@@ -309,10 +317,7 @@ class Observation:
         selected_ids : list, optional
             List of source IDs to process. If None, all sources are processed.
         max_pixels : int, optional
-            Hard maximum number of input pixels per chunk. Small sources are kept
-            whole; only sources whose total size exceeds this limit may be split
-            to fill available batch space. Their final partial batch remains open
-            for subsequent whole sources.
+            Maximum number of input pixels per chunk.
         transform_interp : \
             `~jwst.wfss_contam.transform_interp.DispersionTransformInterpolator`, optional
             Precomputed pixel dispersion table for this spectral order.
@@ -327,8 +332,6 @@ class Observation:
         """
         source_ids = _select_ids(selected_ids, self.source_ids)
         max_pixels = int(max_pixels)
-        if max_pixels < 1:
-            raise ValueError("max_pixels must be at least 1")
 
         # Create a mask for selected sources
         selected_mask = np.isin(self.source_ids_per_pixel, source_ids)
@@ -339,7 +342,7 @@ class Observation:
         selected_source_ids = self.source_ids_per_pixel[selected_mask]
 
         # Sort by source ID to keep sources mostly together
-        sort_indices = np.argsort(selected_source_ids, kind="stable")
+        sort_indices = np.argsort(selected_source_ids)
         sorted_xs = selected_xs[sort_indices]
         sorted_ys = selected_ys[sort_indices]
         sorted_source_ids = selected_source_ids[sort_indices]
@@ -425,19 +428,22 @@ class Observation:
             native dispersion scale. If None, the lookup table's wavelength grid instead
             exactly matches the dispersal wavelength grid, allowing
             `~jwst.wfss_contam.transform_interp.DispersionTransformInterpolator.evaluate_grid`
-            to skip wavelength-axis
-            interpolation entirely. Only used if ``interp_spacing`` is not None.
+            to skip wavelength-axis interpolation entirely. Only used if
+            ``interp_spacing`` is not None.
         """
+        # First figure out if we're reusing an old solution here
         order_directory = (
             Path(self.pdt_directory) / f"order_{int(order)}" if self.load_pdt else None
         )
         reuse_cache = order_directory is not None and (order_directory / "manifest.json").is_file()
         save_order = self.save_pdt and not reuse_cache
+        # If so, disperse_args comes from the cached PDT information
         if reuse_cache:
             log.info("Reusing PDT cache in %s", order_directory)
             disperse_args = self._cached_part_args(
                 order, selected_ids, sens_waves, sens_response, basis_models
             )
+        # If not, generate disperse_args and wavelength grid from scratch
         else:
             disperse_args, lambdas = self._fresh_part_args(
                 order,
@@ -452,6 +458,9 @@ class Observation:
             )
 
         if save_order:
+            # Prepare the PDT directory and part numbers for each source.
+            # source_parts needs to be pre-computed so disperse_and_model knows how and where
+            # to write the PDT to disk.
             directory = self._make_pdt_directory(order)
             part_counts = {}
             for args in disperse_args:
@@ -464,7 +473,7 @@ class Observation:
 
         t0 = time.time()
         workers = min(self.max_cpu, len(disperse_args))
-        log.info("Using %s CPU core(s) to model %s PDT batches...", workers, len(disperse_args))
+        log.info("Using %s CPU core(s) to model %s chunks...", workers, len(disperse_args))
         if workers > 1:
             ctx = mp.get_context("spawn")
             with ctx.Pool(workers) as pool:
@@ -485,6 +494,9 @@ class Observation:
                 _aggregate_by_source(results, sid, source_results)
 
         if save_order:
+            # Write to temp file and then rename, so that if a crash happens during write we aren't
+            # left with a corrupted manifest.json that future calls to the step
+            # would attempt to read.
             temporary_manifest = directory / "manifest.tmp"
             with temporary_manifest.open("w") as manifest_file:
                 json.dump({"wavelength": lambdas.tolist(), "sources": sources}, manifest_file)
@@ -504,6 +516,7 @@ class Observation:
         interp_spacing,
         interp_wl_oversample,
     ):
+        """Determine arguments to disperse_and_model."""  # numpydoc ignore: RT01
         # Determine the wavelength grid once per order.
         # native spacing does not vary significantly across the detector, so a single
         # representative pixel is good enough.
@@ -572,6 +585,8 @@ class Observation:
         return disperse_args, lambdas
 
     def _cached_part_args(self, order, selected_ids, sens_waves, sens_response, basis_models):
+        """Load arguments to disperse_and_model from cached PDT files."""
+        # numpydoc ignore: RT01
         directory = Path(self.pdt_directory) / f"order_{int(order)}"
         selected_ids = _select_ids(selected_ids, self.source_ids)
         lambdas, parts = load_pdt_manifest(directory, order, selected_ids)
@@ -610,6 +625,7 @@ class Observation:
 
     def _add_source_results(self, order, source_results):
         """Add the combined source cutouts and their counts to the simulation."""
+        # numpydoc ignore: RT01
         for sid in source_results:
             bounds = source_results[sid]["bounds"]
             img = source_results[sid]["image"]
@@ -623,27 +639,26 @@ class Observation:
             self.simulated_cutouts.append(slitmodel)
 
     def _make_pdt_directory(self, order):
-        """Create the cache directory for this order."""  # numpydoc ignore: RT01
+        """Create the PDT cache directory for this order."""  # numpydoc ignore: RT01
         if self._pdt_run_directory is None:
-            if self.pdt_directory is None:
-                self._pdt_run_directory = tempfile.mkdtemp(prefix="wfss_pdt_", dir=Path.cwd())
-            else:
-                requested_directory = Path(self.pdt_directory).absolute()
-                directory = requested_directory.resolve()
-                if requested_directory.is_symlink():
-                    raise ValueError("PDT directory must not be a symbolic link")
-                if (
-                    directory == Path.home()
-                    or directory == Path.cwd()
-                    or directory in Path.cwd().parents
-                ):
-                    raise ValueError("PDT directory must be a dedicated output directory")
-                if directory.exists() and not self.load_pdt:
-                    log.warning("Overwriting existing PDT directory: %s", directory)
-                    shutil.rmtree(directory)
-                directory.mkdir(parents=True, exist_ok=True)
-                self._pdt_run_directory = str(directory)
-            log.info("Writing persistent PDT files to %s", self._pdt_run_directory)
+            requested_directory = Path(self.pdt_directory).absolute()
+            directory = requested_directory.resolve()
+            # Ensure the requested directory is not a symbolic link
+            # and is a dedicated output directory.
+            if requested_directory.is_symlink():
+                raise ValueError("PDT directory must not be a symbolic link")
+            if (
+                directory == Path.home()
+                or directory == Path.cwd()
+                or directory in Path.cwd().parents
+            ):
+                raise ValueError("PDT directory must be a dedicated output directory")
+            if directory.exists() and not self.load_pdt:
+                log.warning("Overwriting existing PDT directory: %s", directory)
+                shutil.rmtree(directory)
+            directory.mkdir(parents=True, exist_ok=True)
+            self._pdt_run_directory = str(directory)
+            log.info("Writing PDT files to %s", self._pdt_run_directory)
         directory = Path(self._pdt_run_directory) / f"order_{int(order)}"
         if directory.is_symlink():
             raise ValueError("PDT order directory must not be a symbolic link")
