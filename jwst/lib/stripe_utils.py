@@ -126,7 +126,7 @@ def generate_substripe_ranges(sci_model, science_frame=False):
 
     # Start values are in science coord, 1-indexed: convert to detector start index
     slow_start = _detector_coord_slow_start(slowaxis, slow_start)
-    if "DHS" in str(subname).upper() and slow_start != 0:
+    if ("DHS" in str(subname).upper() or "SPECTRA" in str(subname).upper()) and slow_start != 0:
         # Accommodate early DHS data with incorrect slow start values
         log.warning("Setting detector start index to 0 for DHS")
         slow_start = 0
