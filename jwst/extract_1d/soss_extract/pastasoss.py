@@ -381,7 +381,8 @@ def _get_soss_traces(refmodel, pwcpos, order, subarray):
         sort_indices = np.argsort(wl_tilt)
         wl_tilt = wl_tilt[sort_indices]
         tilt = tilt[sort_indices]
-        psf_tilt = np.interp(wavelengths, wl_tilt, tilt)
+        finite_indices = np.isfinite(wl_tilt) & np.isfinite(tilt)
+        psf_tilt = np.interp(wavelengths, wl_tilt[finite_indices], tilt[finite_indices])
     else:
         psf_tilt = np.zeros_like(wavelengths)
 
