@@ -1,3 +1,536 @@
+4.0.0 (2026-12-02)
+==================
+
+Breaking Changes
+----------------
+
+- Streamlined stage3 spectral processing inputs for WFSS mode
+  by enabling the Spec3Pipeline to take 1-D extracted spectra (x1d)
+  instead of cal files. As a result, any JSON association files that
+  still attempt to feed cal into Spec3Pipeline for WFSS mode would
+  now fail. Please update your association files to use x1d instead. (`#10600
+  <https://github.com/spacetelescope/jwst/issues/10600>`_)
+- Removed deprecated ``user_supplied_reffile`` from ``EmiCorrStep``; use
+  ``override_emicorr`` instead. (`#10679
+  <https://github.com/spacetelescope/jwst/issues/10679>`_)
+- Removed deprecated ``save_bsub`` from ``calwebb_image2`` and
+  ``calwebb_spec2``; use the background step's ``save_results`` parameter
+  instead. (`#10680 <https://github.com/spacetelescope/jwst/issues/10680>`_)
+- Removed deprecated code from Association loader, which include removing
+  deprecated YAML format support for reading and writing association files (use
+  JSON format), removing deprecated supported for loading JSON format from
+  files without "json" suffix, and ending support for additional trailing
+  commas in JSON association files because they are invalid according to the
+  JSON specification (please manually fix the violations).
+
+  Removed deprecated ``--no-merge`` option in ``asn_generate`` command-line
+  interface.
+
+  Removed internal ``Association.ioregistry`` class attribute without
+  deprecation. (`#10684
+  <https://github.com/spacetelescope/jwst/issues/10684>`_)
+- Removed ``skip_dqflagging`` option from the ``cube_build`` step. The DQ plane
+  of the IFUCube model is always updated. (`#10712
+  <https://github.com/spacetelescope/jwst/issues/10712>`_)
+- Deprecate the save_contam_images parameter to wfss_contam step (`#10761
+  <https://github.com/spacetelescope/jwst/issues/10761>`_)
+
+
+Data Models
+-----------
+
+- ``ModelContainer`` now accepts ``Association`` object directly in its
+  constructor; previously it would throw an exception. (`#10716
+  <https://github.com/spacetelescope/jwst/issues/10716>`_)
+
+
+Associations
+------------
+
+- Removed deprecated code from Association loader, which include removing
+  deprecated YAML format support for reading and writing association files (use
+  JSON format), removing deprecated supported for loading JSON format from
+  files without "json" suffix, and ending support for additional trailing
+  commas in JSON association files because they are invalid according to the
+  JSON specification (please manually fix the violations or use a JSON linter).
+
+  Removed deprecated ``--no-merge`` option in ``asn_generate`` command-line
+  interface.
+
+  Removed internal ``Association.ioregistry`` class attribute without
+  deprecation.
+
+  Deprecated unused ``fmt`` keyword in ``load_asn()`` function, and
+  ``Association.load()``, ``Association.dump()``, and
+  ``AssociationRegistry.load()`` methods.
+
+  Deprecated unused ``**kwargs`` in ``Association.load()`` and
+  ``Association.dump()``.
+
+  Deprecated ``--format`` option in ``asn_from_list`` and ``asn_generate``
+  command-line interfaces. (`#10684
+  <https://github.com/spacetelescope/jwst/issues/10684>`_)
+- ``LoadAsAssociation.load()`` can now accept a dictionary; it is assumed to be
+  standard compliant already to be ingested into Association data. (`#10779
+  <https://github.com/spacetelescope/jwst/issues/10779>`_)
+- ``Association.validate()`` and ``DMSBaseMixin.validate()`` now takes a new
+  ``error_on_fail`` keyword to return ``False`` instead of raising exception
+  (the default behavior) on validation failure. (`#10780
+  <https://github.com/spacetelescope/jwst/issues/10780>`_)
+- Move association types from outdated names to the pipelines used to process
+  these data (e.g. ``tso-spec2`` and ``tso-image2`` to ``spec2`` and
+  ``image2``). (`#10905
+  <https://github.com/spacetelescope/jwst/issues/10905>`_)
+- For NIRISS SOSS observations utilizing stripe subarrys, exclude
+  single-integration exposures from level 3 association membership. (`#10994
+  <https://github.com/spacetelescope/jwst/issues/10994>`_)
+- Adding new constraint to level 2b and level 3 images for engineering imaging
+  templated data. (`#11024
+  <https://github.com/spacetelescope/jwst/issues/11024>`_)
+
+
+``set_telescope_pointing``
+--------------------------
+
+- For clarity, remove all references to an unused "useafter" date. (`#10669
+  <https://github.com/spacetelescope/jwst/issues/10669>`_)
+
+
+Pipeline
+--------
+
+- Streamlined stage3 spectral processing inputs for WFSS mode
+  by enabling the Spec3Pipeline to take 1-D extracted spectra (x1d)
+  instead of cal files, bypassing identical calls to pixel_replace
+  and extract_1d steps between the spec2 and spec3 pipelines for
+  those data. As a result, the runtime could be improved by
+  at least 2x (just a rough estimate as runtime is very machine-dependent).
+  (`#10600 <https://github.com/spacetelescope/jwst/issues/10600>`_)
+- Explicitly avoid the ``resample_spec`` step for MIRI-LRS_SLITLESS data in the
+  spec3 pipeline, to match handling in the spec2 pipeline. (`#10670
+  <https://github.com/spacetelescope/jwst/issues/10670>`_)
+- Removed deprecated ``save_bsub`` from ``calwebb_image2`` and
+  ``calwebb_spec2``; use the background step's ``save_results`` parameter
+  instead. (`#10680 <https://github.com/spacetelescope/jwst/issues/10680>`_)
+- Stage 2 and 3 ``calwebb`` pipelines now can take Association objects as
+  inputs. Previously, an Association must be passed in as JSON file. (`#10716
+  <https://github.com/spacetelescope/jwst/issues/10716>`_)
+- Move photom step to take place after extract1d step in the spec2 pipeline for
+  all WFSS modes. Output cal files will now be in count rate units. (`#10718
+  <https://github.com/spacetelescope/jwst/issues/10718>`_)
+- Combined x1d output from calwebb_spec3 for WFSS is now saved to output_dir,
+  if specified, along with combined c1d output. Previously, it was saved to
+  working directory regardless. (`#10743
+  <https://github.com/spacetelescope/jwst/issues/10743>`_)
+- Remove deprecated ``collect_pipeline_cfg`` script. For the command line
+  interface, use pipeline aliases or ASDF parameter files instead. (`#10809
+  <https://github.com/spacetelescope/jwst/issues/10809>`_)
+- Set ``save_results`` to True by default for all stage 3 pipelines. (`#10894
+  <https://github.com/spacetelescope/jwst/issues/10894>`_)
+- Remove already-skipped straylight, fringe, pathloss, and barshadow from WFSS
+  and TSGRISM spec2 processing flow, as these steps are not implemented for
+  those modes and couldn't be meaningfully turned on anyway (`#10918
+  <https://github.com/spacetelescope/jwst/issues/10918>`_)
+- Fix prefetch behavior for tso3, allowing it to prefetch the reference files
+  needed by its steps at the start of the pipeline. (`#10973
+  <https://github.com/spacetelescope/jwst/issues/10973>`_)
+- Populate S_REGION keyword in DHS mode cal and x1d files, as well as in
+  non-DHS TSGRISM x1d files (`#11077
+  <https://github.com/spacetelescope/jwst/issues/11077>`_)
+
+
+adaptive_trace_model (spec2, spec3)
+-----------------------------------
+
+- Make sure intermediate files have unique output names in ``spec3``
+  processing.
+  Stop writing empty DQ extensions for intermediate files. (`#10638
+  <https://github.com/spacetelescope/jwst/issues/10638>`_)
+
+
+assign_wcs (image2, spec2)
+--------------------------
+
+- For WFSS data, use the tweak_table attribute of the direct image mosaic to
+  update the grism exposure WCS. Find the WCS tweak generated and applied to
+  the direct image counterpart, and apply it to the grism image to maintain
+  relative alignment between the two frames. (`#10593
+  <https://github.com/spacetelescope/jwst/issues/10593>`_)
+- Remove a hard-coded check for NRS2 grating combinations that are not
+  currently calibrated.
+  Instead, check for valid bounding box intervals and raise a
+  NoDataOnDetectorError if invalid. (`#10747
+  <https://github.com/spacetelescope/jwst/issues/10747>`_)
+- For NIRCam TSGRISM, correct SIAF reference position for 1-indexing and
+  incorporate x and y offsets from TA to science into reference position.
+  These changes improve accuracy in wavelength calibration and recorded source
+  position, as well as addressing round trip errors in the WCS transforms.
+  (`#10783 <https://github.com/spacetelescope/jwst/issues/10783>`_)
+- For NIRCam DHS, incorporate x and y offsets from TA to science into reference
+  position,
+  update spectral trace calculations to match assumptions in the current
+  ``specwcs`` reference files,
+  and fix a couple bugs causing incorrect linkages between stripes and WCS
+  transforms. (`#10831 <https://github.com/spacetelescope/jwst/issues/10831>`_)
+- Fix an issue with WCS bounding box assignment for MIRI LRS SLITLESSPRISM_IP
+  and SLITLESSPRISM_IPS subarray data. (`#10923
+  <https://github.com/spacetelescope/jwst/issues/10923>`_)
+- Gracefully handle NaN values coming out of WFSS backward transforms in some
+  edge cases (`#10947 <https://github.com/spacetelescope/jwst/issues/10947>`_)
+- Change wrap_ra function so that it wraps the astropy.coordinates.angle method
+  wrap_at() (`#10998 <https://github.com/spacetelescope/jwst/issues/10998>`_)
+
+
+background (image2, spec2)
+--------------------------
+
+- Fix a bug where order 0 flux was not masked when determining background for
+  NIRISS WFSS data. (`#11061
+  <https://github.com/spacetelescope/jwst/issues/11061>`_)
+
+
+charge_migration (detector1 NIR)
+--------------------------------
+
+- Add an experimental correction for the brighter-fatter effect (BFE) alongside
+  the existing charge migration flagging algorithm. (`#10982
+  <https://github.com/spacetelescope/jwst/issues/10982>`_)
+
+
+clean_flicker_noise (detector1)
+-------------------------------
+
+- Catch an edge case in the ``median_image`` algorithm where a normalized flux
+  cannot be computed for each integration. This case could be triggered by
+  repeated integration times in the input data, causing a crash in the step
+  instead of a graceful exit. (`#10775
+  <https://github.com/spacetelescope/jwst/issues/10775>`_)
+- Fix a bug in the nsclean algorithm for clean_flicker_noise in which centroids
+  were not being properly computed. (`#11055
+  <https://github.com/spacetelescope/jwst/issues/11055>`_)
+- Fix a bug in the calwebb_detector1 implementation of clean_flicker_noise,
+  masking saturated pixels that should not be used in determining the 1/f
+  signal. (`#11086 <https://github.com/spacetelescope/jwst/issues/11086>`_)
+
+
+combine_1d (spec3)
+------------------
+
+- Add CONTAM_FLUX and CONTAM_SURF_BRIGHT columns to c1d products if the
+  wfss_contam step was run (`#10841
+  <https://github.com/spacetelescope/jwst/issues/10841>`_)
+- Fix a crash related to setting a SKIPPED status for input model containers
+  with no valid spectral data. (`#10896
+  <https://github.com/spacetelescope/jwst/issues/10896>`_)
+- TSO handling within Combine1dStep has been simplified to avoid unnecessary
+  translation layers. (`#10898
+  <https://github.com/spacetelescope/jwst/issues/10898>`_)
+- WFSS handling within Combine1dStep has been simplified to avoid unnecessary
+  translation layers. (`#10938
+  <https://github.com/spacetelescope/jwst/issues/10938>`_)
+- Handle new CONTAMCORR_FLUX and CONTAMCORR_SURF_BRIGHT columns for WFSS modes
+  (`#11003 <https://github.com/spacetelescope/jwst/issues/11003>`_)
+
+
+cube_build (spec2 IFU, spec3)
+-----------------------------
+
+- Pass saturated flags to ``cube_build`` C code and remove support for flagging
+  holes in cube coverage. (`#10712
+  <https://github.com/spacetelescope/jwst/issues/10712>`_)
+- Add an experimental option to weight by readnoise for building cubes with the
+  3D drizzle method. (`#10884
+  <https://github.com/spacetelescope/jwst/issues/10884>`_)
+- Fix ``CubeBuildStep.check_offset_file`` to catch any
+  ``asdf.exceptions.ValidationError`` produced by invalid offset files and
+  convert them to an expected ``ValueError``. (`#10915
+  <https://github.com/spacetelescope/jwst/issues/10915>`_)
+- Refactor general spectral cube build tools into a library module. Added a
+  test in the cube build library to
+  raise a ValueError when cube with an unreasonable number of elements is
+  trying to be created (i.e. > 1.0e8 voxels). (`#10940
+  <https://github.com/spacetelescope/jwst/issues/10940>`_)
+- Fix a bug where values were cast from double-precision to single and then
+  back, improving numerical accuracy. (`#11019
+  <https://github.com/spacetelescope/jwst/issues/11019>`_)
+- Changed cube_build to warn instead of error when cube size exceeds the limit.
+  (`#11033 <https://github.com/spacetelescope/jwst/issues/11033>`_)
+
+
+dark_current (detector1 NIR)
+----------------------------
+
+- Copy dark_current code from stcal into jwst. (`#11080
+  <https://github.com/spacetelescope/jwst/issues/11080>`_)
+
+
+emicorr (detector1 MIR)
+-----------------------
+
+- Removed deprecated ``user_supplied_reffile`` from ``EmiCorrStep``; use
+  ``override_emicorr`` instead. (`#10679
+  <https://github.com/spacetelescope/jwst/issues/10679>`_)
+
+
+exp_to_source (spec3)
+---------------------
+
+- Remove an unused and unmaintained command-line interface to the
+  ``exp_to_source`` functions. (`#10652
+  <https://github.com/spacetelescope/jwst/issues/10652>`_)
+
+
+extract_1d (spec2, spec3)
+-------------------------
+
+- Fix a bug where error columns (FLUX_ERROR, FLUX_VAR_RNOISE, etc) were
+  zero-filled where their corresponding FLUX column was NaN-filled for WFSS x1d
+  outputs (`#10718 <https://github.com/spacetelescope/jwst/issues/10718>`_)
+- Migrate sparse matrix handling in the ATOCA algorithm from the now-deprecated
+  spmatrix to sparray (`#10750
+  <https://github.com/spacetelescope/jwst/issues/10750>`_)
+- Add CONTAM_FLUX and CONTAM_SURF_BRIGHT columns to x1d products if the
+  wfss_contam step was run (`#10841
+  <https://github.com/spacetelescope/jwst/issues/10841>`_)
+- Fix a crash for filename input for WFSS modes, when the step is called
+  standalone. (`#10891 <https://github.com/spacetelescope/jwst/issues/10891>`_)
+- Vectorize aperture correction application across spectral data tables,
+  addressing a runtime bottleneck in extract1d mostly relevant to WFSS modes.
+  For one NIRISS WFSS dataset tested with wfss_nbright=1000, step runtime went
+  from 197s to 73s. (`#10955
+  <https://github.com/spacetelescope/jwst/issues/10955>`_)
+- Apply aperture correction to contam columns in extract1d for WFSS data,
+  fixing a bug where adding the contam-corrected data to the contamination
+  estimate did not equal the contam-uncorrected data. (`#10975
+  <https://github.com/spacetelescope/jwst/issues/10975>`_)
+- For WFSS modes, handle the optional contamcorr_data extension generated by
+  the wfss_contam step, which is extracted into new columns CONTAMCORR_FLUX and
+  CONTAMCORR_SURF_BRIGHT in an identical way as the input data is extracted
+  into the FLUX column. (`#11003
+  <https://github.com/spacetelescope/jwst/issues/11003>`_)
+- Allow SOSS extraction to handle wavelength-dependent PSF tilt (`#11047
+  <https://github.com/spacetelescope/jwst/issues/11047>`_)
+- For SOSS data, if measured pwcpos is outside bounds, set it to nearest valid
+  position with warning instead of raising an error. (`#11051
+  <https://github.com/spacetelescope/jwst/issues/11051>`_)
+
+
+extract_2d (spec2 MOS)
+----------------------
+
+- For WFSS extraction, bypass unnecessary model validation and vectorize WCS
+  calls; improves step runtime by a factor of ~4 (`#10765
+  <https://github.com/spacetelescope/jwst/issues/10765>`_)
+- For WFSS modes, make the internal representation of slit WCS objects more
+  efficient. This improves file I/O performance of cal files and other
+  MultiSlitModel-type files, especially if wfss_nbright is set to a large
+  value. (`#10781 <https://github.com/spacetelescope/jwst/issues/10781>`_)
+- For NIRCam TSGRISM cutouts with ``tsgrism_extract_height`` less than the
+  default of 64 pixels, center the cutout on the assumed source position in row
+  34.
+  Also, add ``source_ra`` and ``source_dec`` to the slit metadata for TSGRISM.
+  (`#10783 <https://github.com/spacetelescope/jwst/issues/10783>`_)
+
+
+flatfield (image2, spec2)
+-------------------------
+
+- For FGS guider data, fix a missing scale factor in the error propagation.
+  Also, set science and error values to NaN where the DQ flag is DO_NOT_USE.
+  (`#10647 <https://github.com/spacetelescope/jwst/issues/10647>`_)
+
+
+guider_cds (FGS)
+----------------
+
+- Propagate int_times table from GuiderRawModel into GuiderCalModel (`#11071
+  <https://github.com/spacetelescope/jwst/issues/11071>`_)
+
+
+imprint (spec2 IFU, spec2 MOS)
+------------------------------
+
+- Update the class alias for ImprintStep to "imprint_subtract", to match the
+  name of the step in the spec2 pipeline. (`#10676
+  <https://github.com/spacetelescope/jwst/issues/10676>`_)
+
+
+jump (detector1)
+----------------
+
+- Allow snowball flagging in the first group and the NIRCam zeroframe if
+  present. (`#10838 <https://github.com/spacetelescope/jwst/issues/10838>`_)
+
+
+outlier_detection (image3, tso3, spec3, coron3)
+-----------------------------------------------
+
+- Fix a KeyError crash encountered with the combination of input parameters
+  ``resample_data = False`` and ``weight_type = exptime``. (`#10650
+  <https://github.com/spacetelescope/jwst/issues/10650>`_)
+- For imaging data, threshold outliers with a median error across exposures
+  instead of input error from the exposure itself. (`#10753
+  <https://github.com/spacetelescope/jwst/issues/10753>`_)
+
+
+pathloss (spec2 IFU, spec2 MOS)
+-------------------------------
+
+- Added functionality for propagating cross-slit offsets to the source position
+  used for pathloss correction. (`#10617
+  <https://github.com/spacetelescope/jwst/issues/10617>`_)
+
+
+pfpc (spec3)
+------------
+
+- Add a new ``pfpc`` step to the spec3 pipeline to apply a point fixed pattern
+  correction (PFPC) to point source spectra.  Initial support includes MIRI MRS
+  only. (`#10893 <https://github.com/spacetelescope/jwst/issues/10893>`_)
+
+
+photom (image2, spec2)
+----------------------
+
+- DHS mode data are now handled identically to WFSS modes when the step is
+  forced to run (it's skipped by default for DHS) (`#10718
+  <https://github.com/spacetelescope/jwst/issues/10718>`_)
+- For WFSS modes, the step now expects 1-d extracted spectra (datamodel type
+  WFSSMultiSpecModel) as input (`#10718
+  <https://github.com/spacetelescope/jwst/issues/10718>`_)
+- Handle new CONTAMCORR_FLUX and CONTAMCORR_SURF_BRIGHT columns for WFSS modes.
+  (`#11003 <https://github.com/spacetelescope/jwst/issues/11003>`_)
+
+
+ramp_fitting (detector1)
+------------------------
+
+- Add a parameter to the ``ramp_fit`` step to allow additional jump detection
+  in the likelihood algorithm to be skipped. (`#10990
+  <https://github.com/spacetelescope/jwst/issues/10990>`_)
+
+
+resample (image2, image3, coron3)
+---------------------------------
+
+- Store mosaic members' WCS tweakreg solutions in the output ImageModel
+  tweak_table. (`#10593
+  <https://github.com/spacetelescope/jwst/issues/10593>`_)
+- Flip MIRI-LRS_SLITLESS images along the wavelength axis, so that the
+  resampled image matches the orientation in the input image. (`#10670
+  <https://github.com/spacetelescope/jwst/issues/10670>`_)
+- Add a simple spatial-spectral FITS WCS for resampled spectral images. The
+  spatial dimension encodes relative offsets from the planned source position
+  in arcsec. (`#10740 <https://github.com/spacetelescope/jwst/issues/10740>`_)
+- If DQ flags are propagated, set DQ to DO_NOT_USE for output pixels with NaN
+  values. Also, do not propagate a variance array to the output if it was not
+  present in the input. (`#10931
+  <https://github.com/spacetelescope/jwst/issues/10931>`_)
+
+
+source_catalog (image3)
+-----------------------
+
+- Always return orientation and sky_orientation values in the range (-90, 90]
+  deg. (`#10710 <https://github.com/spacetelescope/jwst/issues/10710>`_)
+
+
+straylight (spec2 IFU)
+----------------------
+
+- Run the pixel_replace algorithm internally to the straylight code to minimize
+  impact of missing pixels on estimated straylight signal. (`#11035
+  <https://github.com/spacetelescope/jwst/issues/11035>`_)
+
+
+tso_photometry (tso3)
+---------------------
+
+- Use an integration start value of 1 if the keyword is not populated. (`#10689
+  <https://github.com/spacetelescope/jwst/issues/10689>`_)
+
+
+tweakreg (image3)
+-----------------
+
+- Group WCS tweaks by visit ID by default, so that relative alignment occurs
+  only between visits, not between exposures. (`#11004
+  <https://github.com/spacetelescope/jwst/issues/11004>`_)
+
+
+wfss_contam (spec2 WFSS)
+------------------------
+
+- Allow passing in multi-wavelength information with the direct image, such
+  that the simulated dispersed sources can have spectral shape. (`#10463
+  <https://github.com/spacetelescope/jwst/issues/10463>`_)
+- Pre-determine if source bounding boxes will fall on dispersed frame detector
+  to avoid wasted computations. For one NIRCam dataset tested, this reduced the
+  number of pixels dispersed (and correspondingly the runtime) by nearly a
+  factor of 2 (`#10714 <https://github.com/spacetelescope/jwst/issues/10714>`_)
+- Replace a single usage of the now-deprecated ``scipy.sparse.coo_matrix`` with
+  numpy-only operations. This also avoids an unnecessary re-cast between types.
+  (`#10746 <https://github.com/spacetelescope/jwst/issues/10746>`_)
+- The save_contam_images parameter is now deprecated and has no effect.
+  Intermediate files with extension _simul_slits and _contam are no longer
+  generated. Instead, the same information is added to the default output
+  MultiSlitModel as model.slits[i].simul and model.slits[i].contam, with
+  associated FITS extensions SIMUL and CONTAM, respectively. (`#10761
+  <https://github.com/spacetelescope/jwst/issues/10761>`_)
+- Remove identical repeated calls to the sky-to-direct WCS transform in the
+  disperse code. For one NIRCam dataset tested, runtime was reduced by 25
+  percent (`#10826 <https://github.com/spacetelescope/jwst/issues/10826>`_)
+- Add the option to use interpolation of exact direct-to-grism transform
+  solutions to speed up forward modeling. Two new step-level parameters,
+  pdt_spacing and pdt_wl_oversample, allow turning on/off the interpolation and
+  tuning its accuracy-vs-speed tradeoff. This optimization is turned off by
+  default. (`#10833 <https://github.com/spacetelescope/jwst/issues/10833>`_)
+- Avoid schema overhead from repeated SlitModel init when constructing
+  simulation cutouts. For one crowded NIRISS field with ~9000 cutouts, this
+  reduced step runtime by about 60 seconds (`#10835
+  <https://github.com/spacetelescope/jwst/issues/10835>`_)
+- Apply various small runtime improvements related to collecting results of the
+  dispersion calculation into source cutouts. Runtime on a single core was
+  reduced by roughly 25 percent for both the NIRCam and NIRISS case tested.
+  (`#10837 <https://github.com/spacetelescope/jwst/issues/10837>`_)
+- Fix rare IndexError in dispersion calculation due to improper detector bounds
+  check. (`#10906 <https://github.com/spacetelescope/jwst/issues/10906>`_)
+- Enable MIRI WFSS exposures to pass through wfss_contam step (`#10918
+  <https://github.com/spacetelescope/jwst/issues/10918>`_)
+- Change the default of save_simulated_image from False to True (`#10921
+  <https://github.com/spacetelescope/jwst/issues/10921>`_)
+- Output contamination-corrected observed data now resides in a new attribute
+  contamcorr_data (FITS extension CONTAMCORR_SCI) instead of directly modifying
+  the input data. (`#11003
+  <https://github.com/spacetelescope/jwst/issues/11003>`_)
+
+
+Other Changes
+-------------
+
+- Deprecate the ``HlspStep``, which was originally intended for coronagraphy
+  support, but is currently unused and unmaintained. (`#10648
+  <https://github.com/spacetelescope/jwst/issues/10648>`_)
+- Drop support for Python 3.11; bump minimum supported versions of scipy to
+  1.18.0 and pyyaml to 6.0.1. (`#10734
+  <https://github.com/spacetelescope/jwst/issues/10734>`_)
+- fix hardcoded references to ``jwst-pipeline-results/`` in regression test
+  code to point to ``jwst-pipeline-results/regression-tests/runs/`` (`#10830
+  <https://github.com/spacetelescope/jwst/issues/10830>`_)
+- Create a utility to check for point source targets
+  (``jwst.lib.exposure_types.is_point_source``) and use it to standardize such
+  checks in several pipeline steps. (`#10883
+  <https://github.com/spacetelescope/jwst/issues/10883>`_)
+- Removed support for unused NRC_FLAT exposure type. (`#10909
+  <https://github.com/spacetelescope/jwst/issues/10909>`_)
+- Remove dashes and underscores from subarray for stage3 output file names.
+  (`#11025 <https://github.com/spacetelescope/jwst/issues/11025>`_)
+- Migrate internal direct EngDB queries from MAST db to DAAPI endpoint.
+  (`#11074 <https://github.com/spacetelescope/jwst/issues/11074>`_)
+- Transition to new user-facing subarray names for NIRCam DHS data products.
+  (`#11076 <https://github.com/spacetelescope/jwst/issues/11076>`_)
+
+
 3.0.0 (2026-06-23)
 ==================
 
