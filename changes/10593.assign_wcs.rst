@@ -1,1 +1,0 @@
-For WFSS data, use the tweak_table attribute of the direct image mosaic to update the grism exposure WCS. Find the WCS tweak generated and applied to the direct image counterpart, and apply it to the grism image to maintain relative alignment between the two frames.
