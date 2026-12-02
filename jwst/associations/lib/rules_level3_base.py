@@ -897,6 +897,7 @@ class Constraint_Optical_Path(Constraint):
                             sources=["fxd_slit"],
                             required=False,
                         ),
+                        # Next 2 rules are to prevent simultaneous extraction of 2 locations
                         DMSAttrConstraint(
                             name="filters_nrca1",
                             sources=["filter"],
