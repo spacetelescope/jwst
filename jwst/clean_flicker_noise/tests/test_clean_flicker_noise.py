@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 from stdatamodels.jwst import datamodels
+from stdatamodels.jwst.datamodels.dqflags import group as group_flags
 
 from jwst.assign_wcs.util import MSAFileError, NoDataOnDetectorError
 from jwst.clean_flicker_noise import clean_flicker_noise as cfn
@@ -366,6 +367,43 @@ def test_median_clean_by_channel():
     # cleaning removes offset value, leaves vertical pattern
     cleaned_image = cfn.median_clean(image, mask, 2, fit_by_channel=True)
     assert np.allclose(cleaned_image, image - offset)
+
+
+@pytest.mark.parametrize(
+    "flag",
+    [
+        group_flags["GOOD"],
+        group_flags["CHARGELOSS"],
+        group_flags["DO_NOT_USE"],
+        group_flags["JUMP_DET"],
+        group_flags["SATURATED"],
+        group_flags["CHARGELOSS"] | group_flags["SATURATED"],
+        group_flags["JUMP_DET"] | group_flags["DO_NOT_USE"],
+        group_flags["JUMP_DET"] | group_flags["SATURATED"],
+        group_flags["DO_NOT_USE"] | group_flags["SATURATED"],
+    ],
+)
+def test_mask_unusable(flag):
+    shape = (10, 10)
+    pix = (4, 4)
+    mask = np.ones(shape, dtype=bool)
+    dq = np.zeros(shape, dtype=np.uint32)
+
+    # Mark 1 pixel
+    dq[pix] = flag
+
+    # Mask unusable pixels
+    cfn._mask_unusable(mask, dq)
+
+    # Mask is True if good
+    bad = group_flags["SATURATED"] | group_flags["JUMP_DET"] | group_flags["DO_NOT_USE"]
+    if (flag & bad) == 0:
+        # all pixels good
+        assert np.all(mask)
+    else:
+        # one pixel marked bad
+        assert np.sum(~mask) == 1
+        assert not mask[pix]
 
 
 @pytest.mark.parametrize("mask_science", [True, False])
