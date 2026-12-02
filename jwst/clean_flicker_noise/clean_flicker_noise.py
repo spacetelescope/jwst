@@ -1237,10 +1237,10 @@ def _clean_one_image(
 
 def _mask_unusable(mask, dq):
     """
-    Mask unusable data, according to DQ.
+    Mask unusable data for calwebb_detector1 usage, according to DQ.
 
-    Currently, JUMP and DO_NOT_USE flags are used.
-    The mask is updated in place
+    Currently, JUMP, SATURATED, and DO_NOT_USE flags are used.
+    The mask is updated in place.
 
     Parameters
     ----------
@@ -1253,6 +1253,8 @@ def _mask_unusable(mask, dq):
     mask[dnu] = False
     jump = (dq & dqflags.group["JUMP_DET"]) > 0
     mask[jump] = False
+    sat = (dq & dqflags.group["SATURATED"]) > 0
+    mask[sat] = False
 
 
 def do_correction(
