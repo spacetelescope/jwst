@@ -180,7 +180,9 @@ class SlitCubeBuildStep(Step):
         }
 
         # Make sure all input models have consistent NaN and DO_NOT_USE values
-        match_nans_and_flags(input_model)
+        # match_nans_and_flags(input_model)
+        for slit in input_model.exposures:
+            match_nans_and_flags(slit)
 
         msacube = msa_cube.MSACubeData(**pars)
 
