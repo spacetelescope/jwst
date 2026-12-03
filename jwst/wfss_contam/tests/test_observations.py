@@ -1,4 +1,5 @@
 import copy
+from pathlib import Path
 
 import asdf
 import numpy as np
@@ -151,6 +152,100 @@ def test_disperse_order_with_transform_interp(observation, segmentation_map):
     cutout = obs.simulated_cutouts[1]
     assert cutout.name == "51"
     assert np.isclose(cutout.data[5, 60], 0.09994397, rtol=0.005)
+
+
+@pytest.mark.parametrize("target_exists", [False, True])
+def test_pdt_directory_rejects_symlink(observation, tmp_path, target_exists):
+    target = tmp_path / "target"
+    if target_exists:
+        target.mkdir()
+        (target / "keep").touch()
+    link = tmp_path / "pdt"
+    link.symlink_to(target, target_is_directory=True)
+    observation.pdt_directory = link
+
+    with pytest.raises(ValueError, match="PDT directory must not be a symbolic link"):
+        observation._make_pdt_directory(1)
+
+    assert link.is_symlink()
+    if target_exists:
+        assert (target / "keep").exists()
+    else:
+        assert not target.exists()
+
+
+@pytest.mark.parametrize("protected", ["home", "cwd", "parent"])
+def test_pdt_directory_must_be_dedicated(observation, tmp_path, monkeypatch, protected):
+    home = tmp_path / "home"
+    home.mkdir()
+    working = tmp_path / "parent" / "working"
+    working.mkdir(parents=True)
+    monkeypatch.chdir(working)
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+    protected_directory = {"home": home, "cwd": working, "parent": working.parent}[protected]
+    sentinel = protected_directory / "keep"
+    sentinel.touch()
+    observation.pdt_directory = protected_directory
+
+    def reject_removal(path):
+        pytest.fail(f"Attempted to remove protected directory: {path}")
+
+    monkeypatch.setattr("jwst.wfss_contam.observations.shutil.rmtree", reject_removal)
+    with pytest.raises(ValueError, match="PDT directory must be a dedicated output directory"):
+        observation._make_pdt_directory(1)
+
+    assert sentinel.exists()
+
+
+@pytest.mark.parametrize("target_exists", [False, True])
+def test_pdt_order_directory_rejects_symlink(observation, tmp_path, target_exists):
+    target = tmp_path / "target"
+    if target_exists:
+        target.mkdir()
+        (target / "keep").touch()
+    pdt_directory = tmp_path / "pdt"
+    pdt_directory.mkdir()
+    link = pdt_directory / "order_1"
+    link.symlink_to(target, target_is_directory=True)
+    observation.pdt_directory = pdt_directory
+    observation.load_pdt = True
+
+    with pytest.raises(ValueError, match="PDT order directory must not be a symbolic link"):
+        observation._make_pdt_directory(1)
+
+    assert link.is_symlink()
+    if target_exists:
+        assert (target / "keep").exists()
+    else:
+        assert not target.exists()
+
+
+@pytest.mark.parametrize("load_pdt", [False, True])
+def test_pdt_order_directory_rejects_existing_data(observation, tmp_path, load_pdt):
+    observation.pdt_directory = tmp_path / "pdt"
+    observation.load_pdt = load_pdt
+    order_directory = observation._make_pdt_directory(1)
+    sentinel = order_directory / ("manifest.json" if load_pdt else "keep")
+    sentinel.touch()
+
+    with pytest.raises(FileExistsError, match="PDT order directory is not empty"):
+        observation._make_pdt_directory(1)
+
+    assert sentinel.exists()
+
+
+def test_pdt_directory_overwrites_existing_cache(observation, tmp_path):
+    pdt_directory = tmp_path / "pdt"
+    pdt_directory.mkdir()
+    sentinel = pdt_directory / "old_cache"
+    sentinel.touch()
+    observation.pdt_directory = pdt_directory
+
+    order_directory = observation._make_pdt_directory(1)
+
+    assert order_directory == pdt_directory.resolve() / "order_1"
+    assert order_directory.is_dir()
+    assert not sentinel.exists()
 
 
 @pytest.mark.parametrize("max_cpu", [1, 2])
