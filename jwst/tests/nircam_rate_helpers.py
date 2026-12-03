@@ -251,7 +251,7 @@ def _populate_dhs_shared_metadata(model, subarray="SUB260STRIPE4_DHS"):
 
 def nircam_dhs_nrca1_sub260_rate_model(with_wcs=True):
     """
-    Create a mock DHS NRCA1 rate CubeModel with subarray SUB260STRIPE4_DHS.
+    Create a mock DHS NRCA1 rate CubeModel with subarray SUB260S4_8-SPECTRA.
 
     Data array has shape (5, 260, 2048) and is filled with the stripe ID values.
 
@@ -301,7 +301,7 @@ def nircam_dhs_nrca1_sub260_rate_model(with_wcs=True):
 
 def nircam_dhs_nrca1_sub164_rate_model(with_wcs=True):
     """
-    Create a mock DHS NRCA1 rate CubeModel with subarray SUB164STRIPE4_DHS.
+    Create a mock DHS NRCA1 rate CubeModel with subarray SUB164S4_8-SPECTRA.
 
     Parameters
     ----------
@@ -349,7 +349,7 @@ def nircam_dhs_nrca1_sub164_rate_model(with_wcs=True):
 
 def nircam_dhs_nrcalong_sub260_rate_model(with_wcs=True):
     """
-    Create a mock DHS NRCALONG rate CubeModel with subarray SUB260STRIPE4_DHS.
+    Create a mock DHS NRCALONG rate CubeModel with subarray SUB260S4_8-SPECTRA.
 
     Parameters
     ----------
