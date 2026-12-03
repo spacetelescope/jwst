@@ -10,7 +10,6 @@ from jwst.charge_migration.charge_migration_step import ChargeMigrationStep
 from jwst.clean_flicker_noise.clean_flicker_noise_step import CleanFlickerNoiseStep
 from jwst.combine_1d.combine_1d_step import Combine1dStep
 from jwst.coron.align_refs_step import AlignRefsStep
-from jwst.coron.hlsp_step import HlspStep
 from jwst.coron.klip_step import KlipStep
 from jwst.coron.stack_refs_step import StackRefsStep
 from jwst.cube_build.cube_build_step import CubeBuildStep
@@ -75,7 +74,6 @@ __all__ = [
     "StackRefsStep",
     "AlignRefsStep",
     "KlipStep",
-    "HlspStep",
     "CleanFlickerNoiseStep",
     "CubeBuildStep",
     "DarkCurrentStep",
