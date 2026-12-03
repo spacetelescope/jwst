@@ -601,7 +601,7 @@ def contam_corr(
     max_cores,
     orders=None,
     magnitude_limit=None,
-    max_pixels_per_chunk=5e4,
+    max_pixels_per_chunk=5000,
     oversample_factor=2,
     polyfit_degree=None,
     n_iterations=1,
