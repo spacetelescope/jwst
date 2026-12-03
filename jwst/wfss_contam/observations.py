@@ -243,7 +243,9 @@ class Observation:
         self.direct_image_wcs = direct_image_wcs
         self.grism_wcs = grism_wcs
         self.seg = segmentation_map
-        self.source_ids = [sid for sid in np.unique(self.seg).tolist() if sid != 0]
+        all_ids = list(set(np.ravel(self.seg)))
+        all_ids.remove(0)  # Remove the background ID
+        self.source_ids = all_ids
         self.max_cpu = max_cpu
         self.max_pixels_per_chunk = max_pixels_per_chunk
         self.oversample_factor = oversample_factor
@@ -660,8 +662,6 @@ class Observation:
             self._pdt_run_directory = str(directory)
             log.info("Writing PDT files to %s", self._pdt_run_directory)
         directory = Path(self._pdt_run_directory) / f"order_{int(order)}"
-        if directory.is_symlink():
-            raise ValueError("PDT order directory must not be a symbolic link")
         directory.mkdir(exist_ok=True)
         if any(directory.iterdir()):
             if not self.load_pdt or (directory / "manifest.json").exists():

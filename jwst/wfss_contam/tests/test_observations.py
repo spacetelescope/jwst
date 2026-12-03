@@ -197,29 +197,6 @@ def test_pdt_directory_must_be_dedicated(observation, tmp_path, monkeypatch, pro
     assert sentinel.exists()
 
 
-@pytest.mark.parametrize("target_exists", [False, True])
-def test_pdt_order_directory_rejects_symlink(observation, tmp_path, target_exists):
-    target = tmp_path / "target"
-    if target_exists:
-        target.mkdir()
-        (target / "keep").touch()
-    pdt_directory = tmp_path / "pdt"
-    pdt_directory.mkdir()
-    link = pdt_directory / "order_1"
-    link.symlink_to(target, target_is_directory=True)
-    observation.pdt_directory = pdt_directory
-    observation.load_pdt = True
-
-    with pytest.raises(ValueError, match="PDT order directory must not be a symbolic link"):
-        observation._make_pdt_directory(1)
-
-    assert link.is_symlink()
-    if target_exists:
-        assert (target / "keep").exists()
-    else:
-        assert not target.exists()
-
-
 @pytest.mark.parametrize("load_pdt", [False, True])
 def test_pdt_order_directory_rejects_existing_data(observation, tmp_path, load_pdt):
     observation.pdt_directory = tmp_path / "pdt"

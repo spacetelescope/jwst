@@ -80,8 +80,8 @@ def _collect_outputs_by_source(xs, ys, counts, source_ids, pixel_idx_ptr, model_
         Y coordinates of dispersed pixels
     counts : ndarray
         Count rates of dispersed pixels
-    source_ids : ndarray
-        Per-pixel source ID, or, if a single source is being processed, a scalar.
+    source_ids : ndarray or int
+        Per-pixel source ID, or, if a single source is being processed, a single source ID.
         If an array, must be sorted (non-decreasing) by source ID.
     pixel_idx_ptr : ndarray
         Contribution slice boundaries for the input pixels.
@@ -238,7 +238,7 @@ def disperse(
         Flat array of X coordinates of pixels in the direct image
     ys : ndarray
         Flat array of Y coordinates of pixels in the direct image
-    source_ids_per_pixel : int array
+    source_ids_per_pixel : ndarray
         Source IDs of the input pixels in the segmentation map. Must be sorted
         (non-decreasing) by source ID, e.g. as produced by
         `~jwst.wfss_contam.observations.Observation.chunk_sources`.
@@ -246,9 +246,9 @@ def disperse(
         Spectral order number
     lambdas : ndarray
         Wavelengths at which to compute dispersed pixel values.
-    direct_image_wcs : WCS object
+    direct_image_wcs : `~gwcs.wcs.WCS`
         WCS object for the direct image and segmentation map
-    grism_wcs : WCS object
+    grism_wcs : `~gwcs.wcs.WCS`
         WCS object for the grism image
     naxis : tuple
         Dimensions of the grism image (naxis[0], naxis[1])
@@ -407,9 +407,9 @@ def contam_model(
         wavelength grid. Fluxes are held constant (flat extrapolation)
         outside the covered wavelength range. For a flat SED this can be any length-1 array,
         as it is not used with N=1.
-    sens_waves : float array
+    sens_waves : ndarray
         Wavelength array from photom reference file. Expected unit is micron.
-    sens_resp : float array
+    sens_resp : ndarray
         Response (flux calibration) array from photom reference file.
         Expected units are (micron) * (MJy / sr) / (ADU/s).
     basis_models : list[Callable], optional
@@ -511,9 +511,9 @@ def disperse_and_model(
         Flat array of X coordinates of pixels in the direct image
     ys : ndarray
         Flat array of Y coordinates of pixels in the direct image
-    fluxes : ndarray of shape (N, n_pixels)
+    fluxes : ndarray
         Fluxes of the pixels in the direct image corresponding to xs, ys,
-        in units of MJy/sr.  N is the number of photometric bands; use N=1
+        in units of MJy/sr, shape (N, n_pixels).  N is the number of photometric bands; use N=1
         for a flat (wavelength-independent) SED. Note in that case the array must still be 2-D.
     band_wavelengths : ndarray
         Central wavelengths (in microns) of each photometric band in
@@ -521,7 +521,7 @@ def disperse_and_model(
         wavelength grid. Fluxes are held constant (flat extrapolation)
         outside the covered wavelength range. For a flat SED this can be any length-1 array,
         as it is not used with N=1.
-    source_ids_per_pixel : int array
+    source_ids_per_pixel : ndarray
         Source IDs of the input pixels in the segmentation map. Must be sorted
         (non-decreasing) by source ID, e.g. as produced by
         `~jwst.wfss_contam.observations.Observation.chunk_sources`. Ignored
@@ -530,14 +530,14 @@ def disperse_and_model(
         Spectral order number
     lambdas : ndarray
         Wavelengths at which to compute dispersed pixel values.
-    sens_waves : float array
+    sens_waves : ndarray
         Wavelength array from photom reference file. Expected unit is micron.
-    sens_resp : float array
+    sens_resp : ndarray
         Response (flux calibration) array from photom reference file.
         Expected units are (micron) * (MJy / sr) / (ADU/s).
-    direct_image_wcs : WCS object
+    direct_image_wcs : `~gwcs.wcs.WCS`
         WCS object for the direct image and segmentation map
-    grism_wcs : WCS object
+    grism_wcs : `~gwcs.wcs.WCS`
         WCS object for the grism image
     naxis : tuple
         Dimensions of the grism image (naxis[0], naxis[1])
