@@ -8,6 +8,7 @@ from astropy.stats import sigma_clipped_stats as scs
 from stdatamodels.jwst.datamodels import dqflags
 
 from jwst import datamodels
+from jwst.lib.basic_utils import disable_logging
 from jwst.pixel_replace import PixelReplaceStep
 from jwst.straylight.calc_xart import xart_wrapper  # c extension
 
@@ -213,11 +214,13 @@ def correct_xartifact(input_model, modelpars):
 
     # Apply pixel-replacement to the data to fix as many missing values as possible
     # prior to convolution with the cross-artifact kernel
-    step = PixelReplaceStep()
-    # Use the fit_profile method because we want to be maximally aggressive in replacing pixels
-    # in order to derive the cross-artifact correction
-    step.algorithm = "fit_profile"
-    usemodel = step.run(input_model)
+    log.info("Replacing bad pixels prior to convolution.")
+    with disable_logging(logging.INFO):
+        step = PixelReplaceStep()
+        # Use the fit_profile method because we want to be maximally aggressive in replacing pixels
+        # in order to derive the cross-artifact correction
+        step.algorithm = "fit_profile"
+        usemodel = step.run(input_model)
     usedata = usemodel.data
     usedq = usemodel.dq
 
