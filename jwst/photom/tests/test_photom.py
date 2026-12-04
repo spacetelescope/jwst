@@ -8,7 +8,6 @@ from numpy.testing import assert_allclose
 from stdatamodels.jwst import datamodels
 from stdatamodels.jwst.datamodels import SpecModel, TSOMultiSpecModel
 
-from jwst.datamodels.utils.flat_multispec import _idx_from_dtype
 from jwst.datamodels.utils.tso_multispec import make_tso_specmodel
 from jwst.datamodels.utils.wfss_multispec import make_wfss_multiexposure
 from jwst.extract_1d.tests.helpers import simple_wcs_func
@@ -431,7 +430,7 @@ def create_input(
 
 def _add_contam_columns(model):
     """
-    Update SpecModel in place to have contam columns.
+    Add contamination columns directly to the SpecModel's Astropy table.
 
     Parameters
     ----------
@@ -440,32 +439,52 @@ def _add_contam_columns(model):
     """
     tab = model.spec_table
     nelem = len(tab)
-    otab_list = list(zip(*tab.tolist()))
 
-    # build contam and contam-corrected columns
     contam = np.arange(nelem, dtype=np.float32) / 10.0
-    contamcorr_flux = model.spec_table["FLUX"] - contam
-    flux_idx = _idx_from_dtype(tab.dtype, "FLUX")
-    otab_list.insert(flux_idx + 1, contam)
-    otab_list.insert(flux_idx + 2, contamcorr_flux)
+    contamcorr_flux = tab["FLUX"] - contam
+    flux_idx = tab.colnames.index("FLUX")
+    tab.add_columns(
+        [contam.astype(float), contamcorr_flux.astype(float)],
+        names=["CONTAM", "CONTAMCORR_FLUX"],
+        indexes=[flux_idx + 1, flux_idx + 1],
+    )
 
     contamsb = np.arange(nelem, dtype=np.float32) / 100.0
-    contamcorr_surf_bright = model.spec_table["SURF_BRIGHT"] - contamsb
-    sb_idx = _idx_from_dtype(tab.dtype, "SURF_BRIGHT")
-    otab_list.insert(sb_idx + 3, contamsb)
-    otab_list.insert(sb_idx + 4, contamcorr_surf_bright)
+    contamcorr_surf_bright = tab["SURF_BRIGHT"] - contamsb
+    sb_idx = tab.colnames.index("SURF_BRIGHT")
+    tab.add_columns(
+        [contamsb.astype(float), contamcorr_surf_bright.astype(float)],
+        names=["CONTAMSB", "CONTAMCORR_SURF_BRIGHT"],
+        indexes=[sb_idx + 1, sb_idx + 1],
+    )
 
-    # Need to modify the dtype, but it's immutable.
-    # Use descr to get it as a list
-    otab_dtype = tab.dtype
-    descr = otab_dtype.descr
-    descr.insert(flux_idx + 1, ("CONTAM", float))
-    descr.insert(flux_idx + 2, ("CONTAMCORR_FLUX", float))
-    descr.insert(sb_idx + 3, ("CONTAMSB", float))
-    descr.insert(sb_idx + 4, ("CONTAMCORR_SURF_BRIGHT", float))
-    otab_dtype = np.dtype(descr)
-    new_tab = np.array(list(zip(*otab_list)), dtype=otab_dtype)
-    model.spec_table = new_tab
+
+@pytest.mark.parametrize("nelem", [0, 3])
+def test_add_contam_columns(nelem):
+    """Insert contamination columns without rebuilding the existing Astropy table."""
+    with datamodels.SpecModel() as model:
+        model.spec_table = np.ones(nelem, dtype=model.get_dtype("spec_table"))
+        tab = model.spec_table
+        tab["FLUX"].unit = "Jy"
+        tab.meta["origin"] = "test"
+        original = tab.copy()
+
+        _add_contam_columns(model)
+
+        assert model.spec_table is tab
+        assert tab.meta == original.meta
+        for name in original.colnames:
+            assert_allclose(tab[name], original[name])
+            assert tab[name].unit == original[name].unit
+        for base, contam, corrected, divisor in [
+            ("FLUX", "CONTAM", "CONTAMCORR_FLUX", 10.0),
+            ("SURF_BRIGHT", "CONTAMSB", "CONTAMCORR_SURF_BRIGHT", 100.0),
+        ]:
+            idx = tab.colnames.index(base)
+            assert tab.colnames[idx + 1 : idx + 3] == [contam, corrected]
+            expected = np.arange(nelem, dtype=np.float32) / divisor
+            assert_allclose(tab[contam], expected)
+            assert_allclose(tab[corrected], original[base] - expected)
 
 
 def create_photom_nrs_fs(min_wl=1.0, max_wl=5.0, min_r=8.0, max_r=9.0):

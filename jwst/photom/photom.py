@@ -687,7 +687,7 @@ class DataSet:
         # but store it because it needs to be inversely applied to surface brightness later
         pixar_sr, _ = self.pixarea_from_ftab(ftab)
         self.sb_conversion = pixar_sr * 1.0e6  # MJy/sr to Jy
-        ftab.phot_table["PHOTMJSR"] *= self.sb_conversion  # MJy/sr to Jy
+        ftab.phot_table["photmjsr"] *= self.sb_conversion  # MJy/sr to Jy
 
         for spec in self.input.spec:
             self.specnum += 1
