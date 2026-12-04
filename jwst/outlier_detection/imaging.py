@@ -43,10 +43,10 @@ def detect_outliers(
 
     Parameters
     ----------
-    input_models : ModelLibrary
+    input_models : `~jwst.datamodels.library.ModelLibrary`
         The library of datamodels.
     save_intermediate_results : bool
-        If True, save intermediate results.
+        If `True`, save intermediate results.
     good_bits : int
         Bit values indicating good pixels.
     maskpt : float
@@ -61,10 +61,10 @@ def detect_outliers(
         Scale factor used to scale the absolute derivative of the blot model for the second pass.
     backg : float
         Scalar background level to add to the blotted image.
-        Ignored if `input_model.meta.background.level` is not None but
-        `input_model.meta.background.subtracted` is False.
+        Ignored if ``input_model.meta.background.level`` is not None but
+        ``input_model.meta.background.subtracted`` is `False`.
     resample_data : bool
-        If True, resample the data before detecting outliers.
+        If `True`, resample the data before detecting outliers.
     weight_type : str
         The type of weighting kernel to use when resampling.
         Options are 'ivm' or 'exptime'.
@@ -75,11 +75,11 @@ def detect_outliers(
     fillval : str
         The value to use in the output for pixels with no weight or flux
     in_memory : bool
-        If True, keep the input models in memory. Otherwise, store them on disk
+        If `True`, keep the input models in memory. Otherwise, store them on disk
         in temporary files as they are processed to save memory at the expense of runtime.
     make_output_path : function
-        The functools.partial instance to pass to save_blot. Must be
-        specified if save_blot is True.
+        The :py:func:`functools.partial` instance to pass to ``save_blot``. Must be
+        specified if ``save_blot`` is `True`.
     pixmap_stepsize : float, optional
         Indicates the spacing in pixels at which the WCS is evaluated when computing the pixel map.
         Larger step sizes result in faster performance at the cost of accuracy.
@@ -89,7 +89,7 @@ def detect_outliers(
 
     Returns
     -------
-    ModelContainer
+    `~jwst.datamodels.container.ModelContainer`
         The input models with outliers flagged.
     """
     if not isinstance(input_models, ModelLibrary):
@@ -112,25 +112,27 @@ def detect_outliers(
             good_bits=good_bits,
             enable_ctx=False,
             enable_var=False,
-            compute_err=None,
+            compute_err="driz_err",
             pixmap_order=pixmap_order,
             pixmap_stepsize=pixmap_stepsize,
         )
-        median_data, median_wcs = median_with_resampling(
+        median_data, median_wcs, median_err = median_with_resampling(
             input_models,
             resamp,
             maskpt,
             save_intermediate_results=save_intermediate_results,
             make_output_path=make_output_path,
+            return_error=True,
         )
     else:
-        median_data, median_wcs = median_without_resampling(
+        median_data, median_wcs, median_err = median_without_resampling(
             input_models,
             maskpt,
             weight_type,
             good_bits,
             save_intermediate_results=save_intermediate_results,
             make_output_path=make_output_path,
+            return_error=True,
         )
 
     # Perform outlier detection using statistical comparisons between
@@ -147,13 +149,14 @@ def detect_outliers(
                     scale1,
                     scale2,
                     backg,
+                    median_err=median_err,
                     save_blot=save_intermediate_results,
                     make_output_path=make_output_path,
                     pixmap_stepsize=pixmap_stepsize,
                     pixmap_order=pixmap_order,
                 )
             else:
-                flag_model_crs(image, median_data, snr1)
+                flag_model_crs(image, median_data, snr1, median_err=median_err)
             input_models.shelve(image, modify=True)
 
     return input_models

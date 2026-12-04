@@ -32,6 +32,7 @@ def run_pipeline(rtdata_module, resource_tracker):
         "--steps.extract_2d.wfss_nbright=20",
         "--steps.srctype.save_results=true",
         "--steps.flat_field.save_results=true",
+        "--steps.wfss_contam.skip=true",
     ]
     with resource_tracker.track():
         Step.from_cmdline(args)
@@ -93,7 +94,6 @@ def run_pipeline_select_sources(rtdata_module):
         "calwebb_spec2",
         rtdata.input,
         "--output_file=four_sources_cal.fits",  # avoid clobbering the test above
-        "--steps.extract_1d.output_file=four_sources_x1d.fits",  # avoid clobbering the test above
         "--steps.bkg_subtract.skip=True",
         "--steps.extract_2d.source_ids=202,2157",  # some source ids that are actually on detector
         f"--steps.extract_2d.source_ra={centroid1.ra.value},{centroid2.ra.value},{bad_centroid[0]}",

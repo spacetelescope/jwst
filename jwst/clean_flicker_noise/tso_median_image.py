@@ -58,7 +58,7 @@ def _soss_box_extract(rateints, soss_refmodel=None):
     order = 1
 
     # Get trace x,y positions
-    _, xtrace, ytrace, _ = pastasoss.get_soss_traces(pwcpos, order=order, refmodel=soss_refmodel)
+    _, xtrace, ytrace, _, _ = pastasoss.get_soss_traces(pwcpos, order=order, refmodel=soss_refmodel)
     box_weights = soss_extract.get_box_weights(ytrace, width, img_shape, cols=xtrace.astype(int))
 
     # Get wavelengths
@@ -266,7 +266,7 @@ def make_median_image(input_model, rateints_model, soss_refmodel=None):
         log.info(
             "Calling the white_light step to compute an approximate whitelight curve for scaling"
         )
-        with disable_logging(level=logging.WARNING):
+        with disable_logging(level=logging.INFO):
             step = WhiteLightStep()
             whitelight_table = step.run(multi_spec)
         multi_spec.close()
@@ -302,6 +302,12 @@ def make_median_image(input_model, rateints_model, soss_refmodel=None):
             warnings.simplefilter("ignore", RuntimeWarning)
             median_flux = np.nanmedian(bgsub_rateints.data, axis=(1, 2))
             norm_flux = median_flux / np.nanmedian(median_flux)
+
+    # Check that normalized flux was found for all integrations
+    if len(norm_flux) != nints:
+        raise ValueError(
+            f"Found valid fluxes for {len(norm_flux)} integration(s) out of {nints} expected"
+        )
 
     # Check for bad values in the normalized flux
     invalid = ~np.isfinite(norm_flux)

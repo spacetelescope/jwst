@@ -1,5 +1,8 @@
+"""Apply resampling to JWST data."""
+
 import logging
 
+import numpy as np
 from stdatamodels import filetype
 
 from jwst.datamodels import ImageModel, ModelContainer, ModelLibrary  # type: ignore[attr-defined]
@@ -53,16 +56,15 @@ class ResampleStep(Step):
 
         Parameters
         ----------
-        input_data : str, `~stdatamodels.jwst.datamodels.ImageModel`, \
-                     or any asn-type input loadable into \
-                     `~jwst.datamodels.library.ModelLibrary`
-            Filename pointing to an `~stdatamodels.jwst.datamodels.ImageModel`
-            or an association, or the object itself.
+        input_data : str, `~jwst.datamodels.library.ModelLibrary`, or \
+                     `~stdatamodels.jwst.datamodels.ImageModel`
+            Filename pointing to an `~stdatamodels.jwst.datamodels.ImageModel`,
+            an association, or the object itself.
 
         Returns
         -------
-        `~jwst.datamodels.library.ModelLibrary` or `~stdatamodels.jwst.datamodels.ImageModel`
-            The final output data. If the ``single`` parameter is set to True, then this
+        `~jwst.datamodels.library.ModelLibrary`
+            The final output data. If the ``single`` parameter is set to `True`, then this
             is a single `~jwst.datamodels.library.ModelLibrary`; otherwise, it is a
             `~jwst.datamodels.library.ModelLibrary`.
 
@@ -101,19 +103,27 @@ class ResampleStep(Step):
             # TODO: figure out why and make sure asn_table is carried along
             output = None
 
-        # Check that input models are 2D images
+        # Check input models
+        propagate_variances = {"var_rnoise": False, "var_poisson": False, "var_flat": False}
         with input_models:
             example_model = input_models.borrow(0)
             data_shape = example_model.data.shape
             input_models.shelve(example_model, 0, modify=False)
+
+            # Make sure input models are 2D images, not 3D cubes, etc
             if len(data_shape) != 2:
-                # resample can only handle 2D images, not 3D cubes, etc
                 raise RuntimeError(f"Input {example_model} is not a 2D image.")
             del example_model
 
-            # Make sure all input models have consistent NaN and DO_NOT_USE values
             for model in input_models:
+                # Make sure all input models have consistent NaN and DO_NOT_USE values
                 match_nans_and_flags(model)
+
+                # Check if variances are present in any input
+                for var_name in propagate_variances:
+                    if getattr(model, var_name) is not None:
+                        propagate_variances[var_name] = True
+
                 input_models.shelve(model)
             del model
 
@@ -128,11 +138,17 @@ class ResampleStep(Step):
             result = resamp.resample_many_to_many(in_memory=self.in_memory)
 
         else:
+            variances = None
             if self.enable_err:
                 # If error is enabled, we compute the error from the variance
                 compute_err = "from_var"
                 enable_var = True
                 report_var = self.report_var
+                variances = [v for v in propagate_variances if propagate_variances[v]]
+                if len(variances) == 0:
+                    raise ValueError(
+                        "'enable_err' is True but no variance arrays are present in input"
+                    )
             else:
                 # otherwise do not compute the error arrays at all
                 enable_var = False
@@ -145,9 +161,13 @@ class ResampleStep(Step):
                 enable_var=enable_var,
                 report_var=report_var,
                 compute_err=compute_err,
+                variance_array_names=variances,
                 **kwargs,
             )
             result = resamp.resample_many_to_one()
+
+            # Store as-applied tweaks from the input model WCSs
+            self._add_tweak_table(input_models, result)
 
         # The output is a new datamodel.
         # Clean up the input model(s) if they were opened here.
@@ -239,3 +259,34 @@ class ResampleStep(Step):
             log.debug(f"   {k}={v}")
 
         return kwargs
+
+    def _add_tweak_table(self, input_models, result):
+        """
+        Add a table of input WCS tweaks to an output image model.
+
+        Parameters
+        ----------
+        input_models : `~jwst.datamodels.library.ModelLibrary`
+            Input member images.
+        result : `~stdatamodels.jwst.datamodels.ImageModel`
+            Output mosaic image. Updated in place.
+        """
+        tweak_rows = []
+        rad2arcsec = 3600.0 * np.rad2deg(1.0)
+        with input_models:
+            for model in input_models:
+                if "v2v3corr" in model.meta.wcs.available_frames:
+                    filename = model.meta.filename
+                    visit = model.meta.observation.visit_id
+                    ra_ref = model.meta.wcsinfo.ra_ref
+                    dec_ref = model.meta.wcsinfo.dec_ref
+
+                    tweak_tfm = model.meta.wcs.get_transform("v2v3", "v2v3corr")
+                    matrix = tweak_tfm["tp_affine"].matrix.value
+                    shift = tweak_tfm["tp_affine"].translation.value * rad2arcsec
+
+                    tweak_rows.append((filename, visit, ra_ref, dec_ref, *shift, *matrix.flat))
+
+                input_models.shelve(model)
+        if len(tweak_rows) > 0:
+            result.tweak_table = np.array(tweak_rows, dtype=result.get_dtype("tweak_table"))

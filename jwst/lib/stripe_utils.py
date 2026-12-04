@@ -126,7 +126,7 @@ def generate_substripe_ranges(sci_model, science_frame=False):
 
     # Start values are in science coord, 1-indexed: convert to detector start index
     slow_start = _detector_coord_slow_start(slowaxis, slow_start)
-    if "DHS" in str(subname).upper() and slow_start != 0:
+    if ("DHS" in str(subname).upper() or "SPECTRA" in str(subname).upper()) and slow_start != 0:
         # Accommodate early DHS data with incorrect slow start values
         log.warning("Setting detector start index to 0 for DHS")
         slow_start = 0
@@ -276,7 +276,7 @@ def generate_superstripe_ranges(sci_model, science_frame=False):
 
     # Start values are in science coord, 1-indexed: convert to detector start index
     slow_start = _detector_coord_slow_start(slowaxis, slow_start)
-    if "DHS" in str(subname).upper() and slow_start != 0:
+    if ("DHS" in str(subname).upper() or "SPECTRA" in str(subname).upper()) and slow_start != 0:
         # Accommodate early DHS data with incorrect slow start values
         log.warning("Setting detector start index to 0 for DHS")
         slow_start = 0
@@ -626,14 +626,21 @@ def collate_superstripes(input_model):
 
     # Transform old data to detector frame for indexing
     olddata = science_detector_frame_transform(input_model.data, fastaxis, slowaxis)
+
     if input_model.groupdq is None or input_model.groupdq.shape != (nints, ngroups, ny, nx):
         oldgdq = None
     else:
         oldgdq = science_detector_frame_transform(input_model.groupdq, fastaxis, slowaxis)
-    if input_model.pixeldq is None or input_model.pixeldq.shape != (n_stripe, ny, nx):
-        oldpdq = None
-    else:
-        oldpdq = science_detector_frame_transform(input_model.pixeldq, fastaxis, slowaxis)
+
+    oldpdq = None
+    if input_model.pixeldq is not None:
+        pdq_shape = input_model.pixeldq.shape
+        if pdq_shape == (n_stripe, ny, nx):
+            oldpdq = science_detector_frame_transform(input_model.pixeldq, fastaxis, slowaxis)
+        elif n_stripe == 1 and pdq_shape == (ny, nx):
+            oldpdq = science_detector_frame_transform(
+                input_model.pixeldq.reshape(1, ny, nx), fastaxis, slowaxis
+            )
     if (
         newzf is None
         or input_model.zeroframe is None
