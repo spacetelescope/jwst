@@ -1242,7 +1242,7 @@ class Asn_Lv3WFSSNRC(AsnMixin_Lv3WFSS):
         """
         Get optical elements for the direct image member.
 
-        This always includes `clear` for the pupil, while
+        This always includes ``clear`` for the pupil, while
         the filter is selected first from any direct filter
         that matches the grism filters, and second the shortest
         filter available.
@@ -1350,7 +1350,7 @@ class Asn_Lv3WFSSNIS(AsnMixin_Lv3WFSS):
         """
         Get optical elements for the direct image member.
 
-        This always includes `clear` for the filter, while
+        This always includes ``clear`` for the filter, while
         the pupil is selected first from any direct pupil
         that matches the grism pupil, and second the shortest
         pupil available.
