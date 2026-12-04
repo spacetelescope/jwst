@@ -25,7 +25,6 @@ from jwst.associations.lib.dms_base import (
     Constraint_TargetAcq,
     DMSAttrConstraint,
     DMSBaseMixin,
-    item_getattr,
 )
 from jwst.associations.lib.member import Member
 from jwst.associations.lib.prune import prune
@@ -771,24 +770,6 @@ def dms_product_name_coronimage(asn):
     return product_name.lower()
 
 
-def get_detector(item):
-    """
-    Retrieve the detector from the given item.
-
-    Parameters
-    ----------
-    item : dict
-        Item to retrieve from.
-
-    Returns
-    -------
-    detector : str
-        Detector name.
-    """
-    _, detector = item_getattr(item, ["detector"])
-    return detector
-
-
 # -----------------
 # Basic constraints
 # -----------------
@@ -896,20 +877,6 @@ class Constraint_Optical_Path(Constraint):
                             name="fxd_slit",
                             sources=["fxd_slit"],
                             required=False,
-                        ),
-                        # Next 2 rules are to prevent simultaneous extraction of 2 locations
-                        DMSAttrConstraint(
-                            name="filters_nrca1",
-                            sources=["filter"],
-                            value=["F444W"],
-                            onlyif=lambda item: get_detector(item) == "nrca1",
-                        ),
-                        DMSAttrConstraint(
-                            name="filters_nrca3",
-                            sources=["filter"],
-                            value=["F277W|F322W2|F356W"],
-                            onlyif=lambda item: get_detector(item) == "nrca3",
-                            force_unique=False,
                         ),
                     ],
                     reduce=Constraint.any,
