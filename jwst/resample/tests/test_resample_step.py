@@ -5,6 +5,7 @@ import asdf
 import numpy as np
 import pytest
 from astropy import coordinates as coord
+from astropy import wcs as astropy_wcs
 from astropy.io import fits
 from astropy.modeling import models
 from gwcs import coordinate_frames as cf
@@ -14,10 +15,12 @@ from numpy.testing import assert_allclose
 from stcal.alignment.util import compute_scale, sregion_to_footprint
 from stcal.resample.utils import build_driz_weight, compute_mean_pixel_area
 from stdatamodels.jwst.datamodels import CubeModel, ImageModel, MultiSlitModel, dqflags
+from tweakwcs.correctors import JWSTWCSCorrector
 
 from jwst.assign_wcs import AssignWcsStep
 from jwst.datamodels import ModelContainer, ModelLibrary
 from jwst.exp_to_source import multislit_to_container
+from jwst.extract_1d.source_location import location_from_wcs
 from jwst.extract_2d import Extract2dStep
 from jwst.resample import ResampleSpecStep, ResampleStep
 from jwst.resample.resample import ResampleImage, input_jwst_model_to_dict
@@ -102,6 +105,8 @@ def miri_rate_model():
     im.dq = im.get_default("dq")
     im.err = im.get_default("err")
     im.var_rnoise = np.ones(shape)
+    im.var_poisson = np.ones(shape)
+    im.var_flat = np.ones(shape)
     im.meta.wcsinfo = {
         "dec_ref": 40,
         "ra_ref": 100,
@@ -181,6 +186,7 @@ def miri_rate_zero_crossing():
     im = ImageModel(shape)
     im.dq = im.get_default("dq")
     im.var_rnoise = np.random.random(shape)
+    im.var_poisson = np.ones(shape)
     im.meta.wcsinfo = {
         "dec_ref": 2.16444343946559e-05,
         "ra_ref": -0.00026031780056776,
@@ -253,6 +259,7 @@ def nircam_rate():
     im = ImageModel(shape)
     im.err = im.get_default("err")
     im.var_rnoise = np.ones(shape)
+    im.var_poisson = np.ones(shape)
     rng = np.random.default_rng(seed=1)
     im.dq = 2 ** rng.integers(10, 22, size=shape).astype(np.uint32)
     im.meta.wcsinfo = {
@@ -526,9 +533,21 @@ def test_single_image_file_input(nircam_rate, tmp_cwd, propagate_dq):
     assert result_from_memory.meta.cal_step.resample == "COMPLETE"
     assert result_from_file.meta.cal_step.resample == "COMPLETE"
     assert_allclose(result_from_file.data, result_from_memory.data, equal_nan=True)
+
+    # There are some valid and some not valid pixels
+    valid = np.isfinite(result_from_memory.data)
+    assert np.sum(valid) > 0
+    assert np.sum(~valid) > 0
+
     if propagate_dq:
         assert np.all(result_from_file.dq == result_from_memory.dq)
-        assert np.bitwise_or.reduce(result_from_memory.dq, axis=(0, 1)) == good_bits
+        # good bits are propagated
+        assert np.bitwise_or.reduce(result_from_memory.dq[valid]) == good_bits
+        # invalid data is marked do not use
+        assert np.all(result_from_memory.dq[~valid] & 1 == 1)
+    else:
+        assert result_from_file.dq is None
+        assert result_from_memory.dq is None
 
     # Check that input model was not modified
     assert im is not result_from_memory
@@ -576,9 +595,18 @@ def test_single_spec_file_input(miri_cal, tmp_cwd, propagate_dq):
     assert result_from_memory.meta.cal_step.resample == "COMPLETE"
     assert result_from_file.meta.cal_step.resample == "COMPLETE"
     assert_allclose(result_from_file.data, result_from_memory.data, equal_nan=True)
+
+    # There are some valid and some not valid pixels
+    valid = np.isfinite(result_from_memory.data)
+    assert np.sum(valid) > 0
+    assert np.sum(~valid) > 0
+
     if propagate_dq:
         assert np.all(result_from_file.dq == result_from_memory.dq)
-        assert np.bitwise_or.reduce(result_from_memory.dq, axis=(0, 1)) == good_bits
+        # good bits are propagated
+        assert np.bitwise_or.reduce(result_from_memory.dq[valid]) == good_bits
+        # invalid data is marked do not use
+        assert np.all(result_from_memory.dq[~valid] & 1 == 1)
     else:
         assert result_from_file.dq is None
         assert result_from_memory.dq is None
@@ -1145,27 +1173,148 @@ def test_resample_variance_context_disable(
             assert "ERR" not in hdul
 
 
+@pytest.mark.parametrize("propagate_var_flat", [True, False])
+@pytest.mark.parametrize("enable_err", [True, False])
 @pytest.mark.parametrize("shape", [(0,), (10, 1)])
-def test_resample_undefined_variance(caplog, nircam_rate, shape):
-    """Test that resampled variance and error arrays are computed properly"""
+def test_resample_bad_variance(caplog, nircam_rate, shape, enable_err, propagate_var_flat):
+    """Test handling for incorrectly shaped variance arrays."""
     im = AssignWcsStep.call(nircam_rate)
     im.var_rnoise = np.ones(shape, dtype=im.get_dtype("var_rnoise"))
     im.var_poisson = np.ones(shape, dtype=im.get_dtype("var_poisson"))
-    im.var_flat = np.ones(shape, dtype=im.get_dtype("var_flat"))
+    if propagate_var_flat:
+        im.var_flat = np.ones(shape, dtype=im.get_dtype("var_flat"))
     im.meta.filename = "foo.fits"
     c = ModelLibrary([im])
 
-    result = ResampleStep.call(c, blendheaders=False)
+    result = ResampleStep.call(c, blendheaders=False, enable_err=enable_err)
     assert "'var_rnoise' array not available" in caplog.text
 
-    # no valid variance - output error and variance are all NaN
-    assert_allclose(result.err, np.nan)
-    assert_allclose(result.var_rnoise, np.nan)
-    assert_allclose(result.var_poisson, np.nan)
-    assert_allclose(result.var_flat, np.nan)
+    if enable_err:
+        # no valid errors - output data and error are all NaN
+        assert_allclose(result.data, np.nan)
+        assert_allclose(result.err, np.nan)
+        # read noise and poisson variances are attached but all NaN
+        assert result.var_rnoise.shape == result.data.shape
+        assert_allclose(result.var_rnoise, np.nan)
+        assert result.var_poisson.shape == result.data.shape
+        assert_allclose(result.var_poisson, np.nan)
+    else:
+        # at least some valid data
+        assert np.sum(np.isfinite(result.data)) > 0
+
+        # errors and variances are not attached
+        assert result.err is None
+        assert result.var_rnoise is None
+        assert result.var_poisson is None
+
+    # check separately for the optional var_flat
+    if propagate_var_flat and enable_err:
+        # present, all-NaN
+        assert result.var_flat.shape == result.data.shape
+        assert_allclose(result.var_flat, np.nan)
+    else:
+        # not attached
+        assert result.var_flat is None
 
     im.close()
     result.close()
+
+
+@pytest.mark.parametrize("enable_err", [True, False])
+@pytest.mark.parametrize(
+    "missing",
+    [["var_rnoise"], ["var_poisson", "var_flat"], ["var_rnoise", "var_poisson", "var_flat"]],
+)
+def test_resample_missing_variance(caplog, nircam_rate, enable_err, missing):
+    """Test handling for missing variance arrays."""
+    im = AssignWcsStep.call(nircam_rate)
+    all_var = ["var_rnoise", "var_poisson", "var_flat"]
+    for var_name in all_var:
+        if var_name in missing:
+            setattr(im, var_name, None)
+        else:
+            setattr(im, var_name, np.ones_like(im.data))
+    im.meta.filename = "foo.fits"
+    c = ModelLibrary([im])
+
+    if enable_err and len(missing) == 3:
+        with pytest.raises(ValueError, match="no variance arrays are present"):
+            ResampleStep.call(c, blendheaders=False, enable_err=enable_err, weight_type="exptime")
+    else:
+        result = ResampleStep.call(
+            c, blendheaders=False, enable_err=enable_err, weight_type="exptime"
+        )
+
+        # at least some valid data
+        assert not np.all(np.isnan(result.data))
+        if enable_err:
+            assert not np.all(np.isnan(result.err))
+            # non-missing variances are present, missing ones are None
+            for var_name in all_var:
+                var = getattr(result, var_name)
+                if var_name in missing:
+                    assert var is None
+                else:
+                    assert var.shape == result.data.shape
+                    assert not np.all(np.isnan(var))
+        else:
+            # errors and variances are not attached
+            assert result.err is None
+            for var_name in all_var:
+                assert getattr(result, var_name) is None
+
+        result.close()
+
+    im.close()
+
+
+@pytest.mark.parametrize(
+    "missing",
+    [["var_rnoise"], ["var_poisson", "var_flat"], ["var_rnoise", "var_poisson", "var_flat"]],
+)
+@pytest.mark.parametrize("dataset", ["miri_cal", "nirspec_cal"])
+def test_resample_missing_variance_spec_step(caplog, missing, request, dataset):
+    """Test handling for missing variance arrays in spectral resampling."""
+    im = request.getfixturevalue(dataset)
+
+    all_var = ["var_rnoise", "var_poisson", "var_flat"]
+    for var_name in all_var:
+        if "nirspec" in dataset:
+            slit = im.slits[0]
+        else:
+            slit = im
+        if var_name in missing:
+            setattr(slit, var_name, None)
+        else:
+            setattr(slit, var_name, np.ones_like(slit.data))
+
+    if len(missing) == 3:
+        with pytest.raises(ValueError, match="No variance arrays are present"):
+            ResampleSpecStep.call(im, blendheaders=False, weight_type="exptime")
+    else:
+        result = ResampleSpecStep.call(im, blendheaders=False, weight_type="exptime")
+
+        if "nirspec" in dataset:
+            slit = result.slits[0]
+        else:
+            slit = result
+
+        # at least some valid data
+        assert not np.all(np.isnan(slit.data))
+        assert not np.all(np.isnan(slit.err))
+
+        # non-missing variances are present, missing ones are None
+        for var_name in all_var:
+            var = getattr(slit, var_name)
+            if var_name in missing:
+                assert var is None
+            else:
+                assert var.shape == slit.data.shape
+                assert not np.all(np.isnan(var))
+
+        result.close()
+
+    im.close()
 
 
 @pytest.mark.parametrize("ratio", [0.7, 1.2])
@@ -1331,7 +1480,11 @@ def test_custom_refwcs_pixel_shape_imaging(nircam_rate, tmp_path, weight_type):
     asdf.AsdfFile({"wcs": result.meta.wcs, "array_shape": data1.shape}).write_to(refwcs)
     result = ResampleStep.call(im, output_wcs=refwcs, weight_type=weight_type)
 
-    expected_sregion = "POLYGON ICRS  22.041995703 11.984458479 22.041980486 11.984462467 22.038319420 11.984418718 22.038318266 11.984414505 22.038377332 11.980791478 22.042066180 11.980835622"
+    expected_sregion = (
+        "POLYGON ICRS  22.041995703 11.984458479 22.041984242 11.984461483 "
+        "22.038319137 11.984417685 22.038318266 11.984414503 22.038377349 "
+        "11.980790444 22.042066201 11.980834589"
+    )
     assert result.meta.wcsinfo.s_region == expected_sregion
 
     data2 = result.data
@@ -1896,3 +2049,106 @@ def test_combine_input_sregions(nircam_rate):
     expected_footprint = expected_footprint[np.argsort(expected_footprint[:, 0])]
     actual_footprint = actual_footprint[np.argsort(actual_footprint[:, 0])]
     assert_allclose(actual_footprint, expected_footprint, atol=1e-5, rtol=0)
+
+
+@pytest.mark.parametrize("use_source_location", [True, False])
+def test_spec_fits_wcs(tmp_path, nirspec_cal, use_source_location):
+    if not use_source_location:
+        nirspec_cal.slits[0].source_xpos = None
+        nirspec_cal.slits[0].source_ypos = None
+
+    im = ResampleSpecStep.call(
+        nirspec_cal, output_dir=str(tmp_path), save_results=True, output_file="test", suffix="s2d"
+    )
+    assert isinstance(im, MultiSlitModel)
+    assert (tmp_path / "test_s2d.fits").exists()
+
+    # FITS WCS requires a single wavetable with one column per slit
+    slit = im.slits[0]
+    assert im.wavetable is not None
+    # The column name is recorded in the slit metadata
+    assert slit.meta.wcsinfo.ps1_1 == f"wave_slit_{slit.name}"
+    assert slit.meta.wcsinfo.ps1_1 in im.wavetable.columns.names
+
+    # GWCS
+    x, y = grid_from_bounding_box(slit.meta.wcs.bounding_box)
+    ra, dec, gwcs_wave = slit.meta.wcs(x, y)
+    _, _, location, _ = location_from_wcs(slit, None, make_trace=False)
+
+    # FITS WCS
+    with fits.open(tmp_path / "test_s2d.fits") as hdul:
+        slit_wcs = astropy_wcs.WCS(hdul[1], hdul)
+        fits_wave, slit_pos = slit_wcs.pixel_to_world_values(x, y)
+
+        if use_source_location:
+            # Slit position is 0 at the source location
+            _, slit_center = slit_wcs.pixel_to_world_values(x, location)
+        else:
+            # Slit position is 0 at the center of the array
+            _, slit_center = slit_wcs.pixel_to_world_values(x, slit.data.shape[0] // 2)
+        np.testing.assert_allclose(slit_center, 0)
+
+    # Wavelengths are the same for the GWCS and FITS WCS
+    np.testing.assert_allclose(fits_wave, gwcs_wave)
+
+    # FITS WCS records spatial offset instead of RA/Dec
+    all_pos = coord.SkyCoord(ra, dec, unit="deg")
+    gwcs_diff = all_pos[1:].separation(all_pos[:-1]).to("arcsec").value
+    fits_diff = slit_pos[1:] - slit_pos[:-1]
+    np.testing.assert_allclose(gwcs_diff, fits_diff)
+    np.testing.assert_allclose(gwcs_diff, slit.meta.wcsinfo.cdelt2)
+
+    im.close()
+
+
+def test_store_wcs_tweak_table(nircam_rate):
+    # Make 3 images with a wcs applied
+    im1 = AssignWcsStep.call(nircam_rate, sip_approx=False)
+    im1.meta.filename = "test1.fits"
+    _set_photom_kwd(im1)
+    im2 = im1.copy()
+    im3 = im1.copy()
+    im2.meta.filename = "test2.fits"
+    im2.meta.observation.visit_number = "2"
+    im2.meta.observation.visit_id = "id2"
+    im3.meta.filename = "test3.fits"
+    im3.meta.observation.visit_number = "3"
+    im3.meta.observation.visit_id = "id3"
+
+    c = ModelLibrary([im1, im2, im3])
+    assert len(c.group_names) == 3
+
+    # apply a tweak to two of them
+    shift2 = [-1.5, 0.1]
+    shift3 = [0.02, -0.2]
+    matrix = [[1, 0], [0, 1]]
+    corrector = JWSTWCSCorrector(im2.meta.wcs, im2.meta.wcsinfo.instance)
+    corrector.set_correction(matrix=matrix, shift=shift2)
+    im2.meta.wcs = corrector.wcs
+    corrector = JWSTWCSCorrector(im3.meta.wcs, im3.meta.wcsinfo.instance)
+    corrector.set_correction(matrix=matrix, shift=shift3)
+    im3.meta.wcs = corrector.wcs
+
+    c = ModelLibrary([im1, im2, im3])
+
+    result = ResampleStep.call(c, weight_type="exptime", blendheaders=False, save_results=False)
+
+    # a table with the two tweaks present is saved
+    ra_ref = im1.meta.wcsinfo.ra_ref
+    dec_ref = im1.meta.wcsinfo.dec_ref
+
+    assert np.all(result.tweak_table["FILENAME"] == ("test2.fits", "test3.fits"))
+    assert np.all(result.tweak_table["VISIT_ID"] == ("id2", "id3"))
+    np.testing.assert_allclose(result.tweak_table["RA_REF"], ra_ref)
+    np.testing.assert_allclose(result.tweak_table["DEC_REF"], dec_ref)
+    np.testing.assert_allclose(result.tweak_table["SHIFT_X"], (shift2[0], shift3[0]))
+    np.testing.assert_allclose(result.tweak_table["SHIFT_Y"], (shift2[1], shift3[1]))
+    np.testing.assert_allclose(result.tweak_table["MATRIX_00"], 1)
+    np.testing.assert_allclose(result.tweak_table["MATRIX_01"], 0)
+    np.testing.assert_allclose(result.tweak_table["MATRIX_10"], 0)
+    np.testing.assert_allclose(result.tweak_table["MATRIX_11"], 1)
+
+    im1.close()
+    im2.close()
+    im3.close()
+    result.close()

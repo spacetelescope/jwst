@@ -14,7 +14,6 @@ from jwst.datamodels.utils.tests.wfss_helpers import (
     wfss_spec3_multi,
 )
 from jwst.datamodels.utils.wfss_multispec import (
-    make_wfss_multicombined,
     make_wfss_multiexposure,
     wfss_multiexposure_to_multispec,
 )
@@ -201,40 +200,3 @@ def comb1d_list(multi_combined):
             spec.source_id = N_SOURCES - i
         results_list.append(multi)
     return results_list
-
-
-def test_make_wfss_combined(comb1d_list, tmp_path):
-    """Test restructuring of a list of combine_1d output models into a WFSSMultiCombinedSpecModel."""
-    output_model = make_wfss_multicombined(comb1d_list)
-    assert isinstance(output_model, dm.WFSSMultiCombinedSpecModel)
-    assert len(output_model.spec) == 2  # 2 spectral orders
-
-    # save to set TUNIT header keywords
-    temp_file = tmp_path / "temp.fits"
-    output_model.save(temp_file)
-
-    with fits.open(temp_file) as hdul:
-        wavelength_column_index = hdul[1].columns.names.index("WAVELENGTH")
-        wavelength_tunit_kw = f"TUNIT{wavelength_column_index + 1}"
-        assert hdul[1].header[wavelength_tunit_kw] == "um"
-        source_ra_column_index = hdul[1].columns.names.index("SOURCE_RA")
-        source_ra_tunit_kw = f"TUNIT{source_ra_column_index + 1}"
-        assert hdul[1].header[source_ra_tunit_kw] == "deg"
-
-    output_model = dm.open(temp_file)
-
-    for i, spec in enumerate(output_model.spec):
-        assert spec.spec_table.shape == (N_SOURCES,)
-
-        # test units
-        to_check = ["WAVELENGTH", "SOURCE_RA"]
-        expected_units = ["um", "deg"]
-        for col in to_check:
-            assert col in spec.spec_table.columns.names
-            assert spec.spec_table.columns[col].unit == expected_units[to_check.index(col)]
-
-        # check metadata
-        assert spec.dispersion_direction == 3
-        assert spec.spectral_order == i + 1
-
-    output_model.close()

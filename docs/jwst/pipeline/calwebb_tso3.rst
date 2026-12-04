@@ -13,6 +13,12 @@ and is used to produce calibrated time-series photometry or spectra of the sourc
 The steps applied by the ``calwebb_tso3`` pipeline for Imaging and Spectroscopic TSO
 exposures are shown below:
 
+.. note::
+
+    All steps can be controlled by parameter reference files, and may be disabled or
+    modified for certain instrument configurations. For the most up-to-date information,
+    please see `CRDS <https://jwst-crds.stsci.edu/>`_.
+
 .. |check| unicode:: U+2713
 
 .. checkmark
@@ -39,8 +45,8 @@ The logic that decides whether to apply the imaging or spectroscopy steps is bas
 on the EXP_TYPE and TSOVISIT keyword values of the input data. Imaging steps are
 applied if either of the following is true:
 
- - EXP_TYPE = 'NRC_TSIMAGE'
- - EXP_TYPE = 'MIR_IMAGE' and TSOVISIT = True
+- ``EXP_TYPE='NRC_TSIMAGE'``
+- ``EXP_TYPE='MIR_IMAGE'`` and ``TSOVISIT=True``
 
 The spectroscopy steps will be applied in all other cases.
 

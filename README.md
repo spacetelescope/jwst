@@ -1,6 +1,5 @@
 <a href="https://stsci.edu">
-  <img src="docs/_static/stsci_logo.png" alt="STScI Logo" width="15%" style="margin-left: auto;"/>
-  <img src="docs/_static/stsci_name.png" alt="STScI Logo" width="68%"/>
+  <img src="https://github.com/spacetelescope/branding/blob/81b7021231e885bda9c022e6c082b3cf26009b3b/stsci_pri_combo_mark_horizonal_white_bkgd.svg" alt="Space Telescope Science Institute" width="83%" style="margin-left: auto;"/>
 </a>
 <a href="https://science.nasa.gov/mission/webb/">
   <img src="docs/_static/jwst_logo.png" alt="JWST Logo" width="15%" style="margin-right: auto;"/>
@@ -185,13 +184,17 @@ See [`TESTING.md`](./TESTING.md) for instructions on automated testing.
 
 The table below provides information on each release of the `jwst` package and its relationship to software builds used in STScI JWST DMS operations.
 Each `jwst` tag was released on PyPI on the date given in `Released`, and then subsequently installed into operations on the date given in `Ops Install`.
+Generally, new releases take six to eight weeks to be installed on Ops; complete reprocessing of the archive takes an additional four to six weeks.
+
+For more information on builds and timelines, see the 
+[operations and pipeline build information](https://jwst-docs.stsci.edu/jwst-science-calibration-pipeline/jwst-operations-pipeline-build-information) page on JDox.
 
 | jwst tag            | DMS build | SDP_VER  | CRDS_CONTEXT | Released   | Ops Install | Notes                                         |
 | ------------------- | --------- | -------- | ------------ | ---------- | ----------- | --------------------------------------------- |
-| 3.0.0               | B13.0     | 2026.1.0 | 1577         | 2026-06-23 |             | First release candidate for B13.0             |
-| 2.0.1               | B12.3.1   | 2026.1.0 | 1533         | 2026-05-06 |             | First release candidate for B12.3.1           |
-| 2.0.0               | B12.3     | 2026.1.0 | 1533         | 2026-04-13 |             | First release candidate for B12.3             |
-| 1.20.2              | B12.1.1   | 2025.4.1 | 1464         | 2025-10-31 |             | Patch release for B12.1.1                     |
+| 3.0.0               | B13.0     | 2026.1.0 | 1584         | 2026-06-23 | 2026-09-08  | First release candidate for B13.0             |
+| 2.0.1               | B12.3.1   | 2026.1.0 | 1535         | 2026-05-06 | 2026-05-26  | First release candidate for B12.3.1           |
+| 2.0.0               | B12.3     | 2026.1.0 | 1535         | 2026-04-13 |             | First release candidate for B12.3             |
+| 1.20.2              | B12.1.1   | 2025.4.1 | 1464         | 2025-10-31 | 2025-11-20  | Patch release for B12.1.1                     |
 | 1.20.1              | B12.1     | 2025.4.0 | 1464         | 2025-10-20 |             | Patch release for B12.1                       |
 | 1.20.0              | B12.1     | 2025.4.0 | 1462         | 2025-10-15 |             | First release candidate for B12.1             |
 | 1.19.2              | B12.0.2   | 2025.3.0 | 1408         | 2025-09-11 | 2025-10-06  | Patch release for B12.0.2                     |

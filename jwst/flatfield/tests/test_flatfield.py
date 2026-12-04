@@ -5,10 +5,9 @@ from astropy.table import Table
 from numpy.testing import assert_allclose
 from stdatamodels.jwst import datamodels
 
-from jwst.assign_wcs import AssignWcsStep
-from jwst.assign_wcs.tests.test_nirspec import create_nirspec_ifu_file
 from jwst.flatfield import FlatFieldStep
 from jwst.flatfield.flat_field_step import NRS_IMAGING_MODES
+from jwst.tests.nirspec_rate_helpers import nirspec_ifu_rate_model
 
 
 @pytest.mark.parametrize(
@@ -391,17 +390,12 @@ def test_nirspec_ifu_flat():
     w_shape = (10, 2048, 2048)
 
     # IFU mode requires WCS information, so make a more realistic model
-    hdul = create_nirspec_ifu_file(
-        grating="PRISM", filter="CLEAR", gwa_xtil=0.35986012, gwa_ytil=0.13448857, gwa_tilt=37.1
-    )
-    hdul["SCI"].data = np.ones(shape, dtype=float)
-
-    data = datamodels.IFUImageModel(hdul)
+    data = nirspec_ifu_rate_model()
+    data.data = np.ones(shape, dtype=float)
+    data.dq = data.get_default("dq")
     data.var_rnoise = data.get_default("var_rnoise")
     data.var_poisson = data.get_default("var_poisson")
     data.var_flat = data.get_default("var_flat")
-
-    data = AssignWcsStep.call(data)
 
     flats = create_nirspec_flats(w_shape)
     result = FlatFieldStep.call(
@@ -477,3 +471,54 @@ def test_skip_no_flat_multislit():
     # Input is not modified
     assert result is not model
     assert model.meta.cal_step.flat_field is None
+
+
+def test_flatfield_guider_cal():
+    """Test flat field for GuiderCalModel."""
+
+    shape = (20, 20)
+    int_shape = (10, 20, 20)
+
+    data = datamodels.GuiderCalModel(int_shape)
+    data.meta.instrument.name = "FGS"
+    data.meta.exposure.type = "FGS_FINEGUIDE"
+    data.meta.subarray.xstart = 1
+    data.meta.subarray.ystart = 1
+    data.meta.subarray.xsize = shape[1]
+    data.meta.subarray.ysize = shape[0]
+
+    # set arrays to flat values
+    data.data += 2.0
+    data.dq = data.get_default("dq")
+    data.err = data.get_default("err") + 0.1
+
+    flat = datamodels.FlatModel(shape)
+    flat.meta.instrument.name = "FGS"
+    flat.meta.subarray.xstart = 1
+    flat.meta.subarray.ystart = 1
+    flat.meta.subarray.xsize = shape[1]
+    flat.meta.subarray.ysize = shape[0]
+    flat.data += 1.5
+    flat.data[0, 0] = np.nan
+    rng = np.random.default_rng(seed=42)
+    flat.err = rng.random(shape) * 0.05
+
+    result = FlatFieldStep.call(data, override_flat=flat)
+
+    # data should have flat divided out
+    is_nan = np.isnan(result.data)
+    assert np.allclose(result.data[~is_nan], 2.0 / 1.5)
+
+    # error is propagated appropriately
+    data_var = (0.1 / 1.5) ** 2
+    flat_var = np.tile((flat.err * 2.0 / 1.5**2) ** 2, (10, 1, 1))
+    assert np.allclose(result.err[~is_nan], np.sqrt(data_var + flat_var[~is_nan]))
+
+    # where data is invalid, error is also invalid and DQ is set to DO_NOT_USE
+    assert np.all(np.isnan(result.err[is_nan]))
+    assert np.all(result.dq[0, 0] | datamodels.dqflags.pixel["DO_NOT_USE"])
+
+    # input is not modified
+    assert result is not data
+    assert result.meta.cal_step.flat_field == "COMPLETE"
+    assert data.meta.cal_step.flat_field is None

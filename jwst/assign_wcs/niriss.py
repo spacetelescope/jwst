@@ -19,6 +19,7 @@ from stdatamodels.jwst.transforms.models import (
 
 from jwst.assign_wcs import pointing
 from jwst.assign_wcs.util import (
+    apply_mosaic_member_tweak,
     bounding_box_from_subarray,
     not_implemented_mode,
     subarray_transform,
@@ -334,7 +335,7 @@ def imaging_distortion(input_model, reference_files):
             if col_offset != "N/A" and row_offset != "N/A":
                 distortion = Shift(col_offset) & Shift(row_offset) | distortion
         else:
-            log.debug("No match in fitleroffset file.")
+            log.warning("No match in filteroffset file.")
 
     # Bind the bounding box to the distortion model using the bounding box ordering used by GWCS.
     # This makes it clear the bounding box is set correctly to GWCS
@@ -479,6 +480,9 @@ def wfss(input_model, reference_files):
 
     # use the imaging_distortion reference file here
     image_pipeline = imaging(input_model, reference_files)
+
+    # Apply the WCS tweak generated for direct image partner exposure if available
+    image_pipeline = apply_mosaic_member_tweak(input_model, image_pipeline)
 
     # forward input is (x,y,lam,order) -> x, y
     # backward input needs to be the same ra, dec, lam, order -> x, y

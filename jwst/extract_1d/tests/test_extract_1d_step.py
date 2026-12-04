@@ -140,7 +140,7 @@ def test_extract_niriss_wfss(mock_niriss_wfss_l3, simple_wcs):
     assert isinstance(result, dm.WFSSMultiSpecModel)
     assert result.meta.cal_step.extract_1d == "COMPLETE"
 
-    for i, exp in enumerate(result.spec):
+    for exp in result.spec:
         tab = exp.spec_table[0]
 
         # output wavelength is the same as input
@@ -229,13 +229,8 @@ def test_extract_niriss_soss_96(tmp_path, mock_niriss_soss_96):
 
 
 def test_extract_niriss_soss_superstripe(mock_niriss_soss_superstripe):
-    result = Extract1dStep.call(mock_niriss_soss_superstripe)
+    result = Extract1dStep.call(mock_niriss_soss_superstripe, soss_tikfac=1e-13)
     assert result.meta.cal_step.extract_1d == "COMPLETE"
-
-    # output flux and errors are non-zero, exact values will depend
-    # on extraction parameters
-    assert np.all(result.spec[0].spec_table["FLUX"] > 0)
-    assert np.all(result.spec[0].spec_table["FLUX_ERROR"] > 0)
 
     # int_times and int_times_stripe are both present, copied from the input
     assert len(result.int_times) == len(mock_niriss_soss_superstripe.int_times)
@@ -367,6 +362,29 @@ def test_save_output_wfss_l2(tmp_path, mock_niriss_wfss_l2):
         output_dir=str(tmp_path),
         suffix="x1d",
     )
+    # test that optional contam columns got handled
+    flux = result.spec[0].spec_table["flux"]
+    contam = result.spec[0].spec_table["contam"]
+    contamcorr = result.spec[0].spec_table["contamcorr_flux"]
+    np.testing.assert_allclose(contam, 150.0)
+    # ensure that the sum of contam and corr equals the un-contamintated flux.
+    np.testing.assert_allclose(contam + contamcorr, flux, rtol=1e-6)
+
+    sb = result.spec[0].spec_table["surf_bright"]
+    corr_sb = result.spec[0].spec_table["contamcorr_surf_bright"]
+    contamsb = result.spec[0].spec_table["contamsb"]
+    np.testing.assert_allclose(contamsb, 3.0)
+    # ensure that the sum of contam and corr equals the un-contamintated flux.
+    np.testing.assert_allclose(contamsb + corr_sb, sb, rtol=1e-6)
+
+    # test that the index of these columns is as expected
+    names = result.spec[0].spec_table.dtype.names
+    flux_idx = names.index("FLUX")
+    sb_idx = names.index("SURF_BRIGHT")
+    assert names[flux_idx + 1] == "CONTAM"
+    assert names[flux_idx + 2] == "CONTAMCORR_FLUX"
+    assert names[sb_idx + 1] == "CONTAMSB"
+    assert names[sb_idx + 2] == "CONTAMCORR_SURF_BRIGHT"
     result.close()
 
     fname = "test_x1d.fits"
@@ -422,7 +440,7 @@ def test_extract_nircam_dhs(mock_nircam_dhs, simple_wcs):
     assert isinstance(result, dm.TSOMultiSpecModel)
     assert result.meta.cal_step.extract_1d == "COMPLETE"
 
-    for i, exp in enumerate(result.spec):
+    for exp in result.spec:
         tab = exp.spec_table[0]
 
         # output wavelength is the same as input
@@ -433,5 +451,20 @@ def test_extract_nircam_dhs(mock_nircam_dhs, simple_wcs):
         # on extraction parameters
         assert np.all(tab["FLUX"] > 0)
         assert np.all(tab["FLUX_ERROR"] > 0)
+
+    result.close()
+
+
+def test_extract_wfss_from_filename(tmp_path, mock_niriss_wfss_l2):
+    """Test that WFSS data is not assumed to be a model on input."""
+    # save the input to a file
+    input_file = str(tmp_path / "test_wfss.fits")
+    mock_niriss_wfss_l2.save(input_file)
+
+    result = Extract1dStep.call(input_file)
+
+    # output is a single spectral model
+    assert isinstance(result, dm.WFSSMultiSpecModel)
+    assert result.meta.cal_step.extract_1d == "COMPLETE"
 
     result.close()

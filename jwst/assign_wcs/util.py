@@ -3,8 +3,10 @@
 import logging
 import warnings
 
+import astropy
 import gwcs.coordinate_frames
 import numpy as np
+from astropy import coordinates as coord
 from astropy import units as u
 from astropy.constants import c
 from astropy.modeling import models as astmodels
@@ -16,16 +18,13 @@ from stcal.alignment.util import (
     compute_s_region_keyword,
     wcs_bbox_from_shape,
 )
-from stdatamodels.jwst.datamodels import (
-    ImageModel,
-    MiriLRSSpecwcsModel,
-    WavelengthrangeModel,
-)
+from stdatamodels.jwst import datamodels as dm
 from stdatamodels.jwst.transforms.models import GrismObject
 from stpipe.exceptions import StpipeExitException
+from tweakwcs.correctors import JWSTWCSCorrector
 
 from jwst.lib.catalog_utils import SkyObject, read_source_catalog
-from jwst.lib.stripe_utils import stripe_read
+from jwst.lib.stripe_utils import generate_substripe_ranges
 
 log = logging.getLogger(__name__)
 
@@ -38,7 +37,11 @@ __all__ = [
     "MSAFileError",
     "NoDataOnDetectorError",
     "calc_rotation_matrix",
+    "create_grism_bbox",
+    "get_bounding_box_extents",
     "wrap_ra",
+    "get_mosaic_member_tweak",
+    "apply_mosaic_member_tweak",
     "update_fits_wcsinfo",
     "is_sky_like",
 ]
@@ -150,14 +153,14 @@ def subarray_transform(input_model):
         return subarray2full
 
 
-def substripe_subarray_transforms(input_model, regions_model):
+def substripe_subarray_transforms(input_model, stripe_ids, full_frame=False):
     """
     Return a dictionary of offset models for NIRCam substripe data.
 
-    This method does not yet generalize to arbitrary fastaxis values, only +/- 1.
+    This method assumes fastaxis values are +/- 1.
 
     The dictionary will have key-value pairs of stripe number and astropy
-    CompoundModel or None. Due to the packing of stripes into a condensed,
+    CompoundModel. Due to the packing of stripes into a condensed,
     subarray-like shape, the stripe x and y start values must be calculated
     rather than taken from subarray metadata.
 
@@ -166,73 +169,38 @@ def substripe_subarray_transforms(input_model, regions_model):
     input_model : `~stdatamodels.jwst.datamodels.ImageModel` or
         `~stdatamodels.jwst.datamodels.CubeModel`
         The science model with defined multistripe parameters.
-    regions_model : `~stdatamodels.jwst.datamodels.RegionsModel`
-        The regions reference model that defines stripe labels given pixel position.
+    stripe_ids : list
+        List of stripe labels, from bottom of array to top in detector orientation.
+    full_frame : bool
+        If True, transform into the FULL frame. Otherwise, just remove stripe
+        offsets within the subarray to return relative coordinates within the stripe.
 
     Returns
     -------
     dict
         The dictionary of subarray shift models to apply to each substripe transform.
     """
-    # Start by finding defined stripes in region
-    if "NRCALONG" in input_model.meta.instrument.detector.upper():
-        # Current plan for DHS stripes in nrcalong is to use existing transform
-        # for NRC_TSGRISM, which assumes a fixed 2d extracted region and is not
-        # functional until that extraction occurs. Force a subarray shift that is
-        # useless until extract_2d is called, where we mimic existing behavior for
-        # non-DHS TSGRISM data - existing data places the trace on row 34, and we
-        # have the trace in the midpoint of the 40-row stripe.
-        ystart_offset = -14.0
-        subarray_stripenum = int(input_model.meta.subarray.name.split("STRIPE")[1][0])
-        stripe_ids = np.array(range(subarray_stripenum)) + 1
-        subarray_transforms = {}
-        for stripe in stripe_ids:
-            subarray_transforms[stripe] = astmodels.Identity(1) & astmodels.Shift(ystart_offset)
-        return subarray_transforms
+    # Subarray start values: same for all stripes along the fast axis
+    xstart = input_model.meta.subarray.xstart - 1
 
-    else:
-        stripe_ids = np.unique(regions_model.regions).astype(int)
-        stripe_ids = stripe_ids[stripe_ids != 0]
+    # Find defined stripes in science orientation, along the slow axis
+    stripe_ranges = generate_substripe_ranges(input_model, science_frame=True)
 
     subarray_transforms = {}
-    for stripe in stripe_ids:
-        tr_xstart = astmodels.Identity(1)
-        tr_ystart = astmodels.Identity(1)
-
-        # Find minimum slowaxis index where region label is found in regions array.
-        # This index is the zero-indexed position where that subarray in the regions
-        # model begins, i.e. the "true (x, y)start" position for that stripe.
-        if np.abs(input_model.meta.subarray.fastaxis) == 1:
-            xrefstart = np.min(np.asarray(regions_model.regions == stripe).nonzero()[1])
-            yrefstart = np.min(np.asarray(regions_model.regions == stripe).nonzero()[0])
+    for i, stripe in enumerate(stripe_ids):
+        if full_frame:
+            stripe_offset = stripe_ranges["full"][i][0] - stripe_ranges["subarray"][i][0]
         else:
-            xrefstart = np.min(np.asarray(regions_model.regions == stripe).nonzero()[0])
-            yrefstart = np.min(np.asarray(regions_model.regions == stripe).nonzero()[1])
+            stripe_offset = -stripe_ranges["subarray"][i][0]
 
-        # Now we need to find where in the data array the 0th row of the stripe resides.
-        # We do this by generating a row-index-filled array and send it through the substripe
-        # readout logic, providing a row map from full frame row index to substripe array location.
-        ncols_reg, nrows_reg = regions_model.regions.shape
-        ra = np.arange(nrows_reg)
-        rowarr = np.stack((ra,) * ncols_reg).T
+        xrefstart = xstart
+        yrefstart = stripe_offset
 
-        mock_refmodel = ImageModel(data=rowarr)
-        output = stripe_read(input_model, mock_refmodel, ["data"])
-        yscistart = np.where(output.data == yrefstart)[0]
+        tr_xstart = astmodels.Shift(xrefstart)
+        tr_ystart = astmodels.Shift(yrefstart)
 
-        if xrefstart > 0:
-            tr_xstart = astmodels.Shift(xrefstart)
-
-        if yrefstart > 0 and len(yscistart) > 0:
-            yrefstart = yrefstart - yscistart[0]
-            tr_ystart = astmodels.Shift(yrefstart)
-
-        if isinstance(tr_xstart, astmodels.Identity) and isinstance(tr_ystart, astmodels.Identity):
-            # the case of a full frame observation
-            subarray_transforms[stripe] = None
-        else:
-            log.info(f"Substripe subarray shifts: x: {xrefstart} y: {yrefstart}")
-            subarray_transforms[stripe] = tr_xstart & tr_ystart
+        log.debug(f"Substripe subarray shifts for stripe {stripe}: x: {xrefstart} y: {yrefstart}")
+        subarray_transforms[stripe] = tr_xstart & tr_ystart
 
     return subarray_transforms
 
@@ -410,7 +378,7 @@ def create_grism_bbox(
             raise TypeError(message)
     else:
         # Get the list of extract_orders and lmin, lmax from the ``wavelengthrange`` reference file.
-        with WavelengthrangeModel(reference_files["wavelengthrange"]) as f:
+        with dm.WavelengthrangeModel(reference_files["wavelengthrange"]) as f:
             if "WFSS" not in f.meta.exposure.type:
                 err_text = "Wavelengthrange reference file not for WFSS"
                 log.error(err_text)
@@ -442,6 +410,55 @@ def create_grism_bbox(
     )
 
 
+def get_bounding_box_extents(ra_corners, dec_corners, sky_to_grism, wlmin, wlmax, order):
+    """
+    Vectorize the ``sky_to_grism`` transform over many sources at once.
+
+    Parameters
+    ----------
+    ra_corners, dec_corners : ndarray
+        RA/Dec, in degrees, of the four sky bounding box corners for each source.
+        Shape (4, n_sources).
+    sky_to_grism : callable
+        The "world" to "grism_detector" WCS transform.
+    wlmin, wlmax : float
+        Minimum/maximum wavelength at which to evaluate the transform.
+    order : int
+        The spectral order.
+
+    Returns
+    -------
+    xmin, xmax, ymin, ymax : ndarray
+        Per-source grism-frame bounding box extents, shape (n_sources,).
+    """
+    n_sources = np.shape(ra_corners)[-1]
+    ra = np.asarray(ra_corners).reshape(-1)
+    dec = np.asarray(dec_corners).reshape(-1)
+    with warnings.catch_warnings():
+        # For some filters/orients, the trace polynomial is quadratic.
+        # This case is solved analytically by the transform, finding two roots.
+        # The polynomial is not well-defined far from the actual grism detector region, so sometimes
+        # both roots are in the "valid" 0 < t < 1 region. This is expected here, because this code
+        # block can see any pixel on the i2d image, not just those that would be expected to land
+        # near the grism-frame detector, and in fact the computation of these bounds are used
+        # to reject sources that fall completely off the detector.
+        warnings.filterwarnings(
+            "ignore", category=RuntimeWarning, message=".*the trace polynomial is not monotonic"
+        )
+        x1, y1, _, _, _ = sky_to_grism(ra, dec, wlmin, order)
+        x2, y2, _, _, _ = sky_to_grism(ra, dec, wlmax, order)
+
+    xstack = np.vstack([x1.reshape(4, n_sources), x2.reshape(4, n_sources)])
+    ystack = np.vstack([y1.reshape(4, n_sources), y2.reshape(4, n_sources)])
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", category=RuntimeWarning, message="All-NaN slice")
+        xmin = np.nanmin(xstack, axis=0)
+        xmax = np.nanmax(xstack, axis=0)
+        ymin = np.nanmin(ystack, axis=0)
+        ymax = np.nanmax(ystack, axis=0)
+    return xmin, xmax, ymin, ymax
+
+
 def _create_grism_bbox(
     input_model,
     mmag_extract=None,
@@ -462,105 +479,118 @@ def _create_grism_bbox(
     sky_to_detector = input_model.meta.wcs.get_transform("world", "detector")
     sky_to_grism = input_model.meta.wcs.backward_transform
 
-    grism_objects = []  # the return list of GrismObjects
-    for obj in skyobject_list:
-        if obj.isophotal_abmag is None:
-            continue
-        if obj.isophotal_abmag >= mmag_extract:
-            continue
-        if source_ids is not None:
-            if obj.label not in np.atleast_1d(source_ids):
-                continue
-        # could add logic to ignore object if too far off image,
+    # Filter down to the objects of interest first, so that the WCS transforms
+    # below can each be evaluated once across all remaining sources rather than
+    # once per source in a loop.
+    filtered_objects = [
+        obj
+        for obj in skyobject_list
+        if obj.isophotal_abmag is not None
+        and obj.isophotal_abmag < mmag_extract
+        and (source_ids is None or obj.label in np.atleast_1d(source_ids))
+    ]
 
-        # save the image frame center of the object
-        # takes in ra, dec, wavelength, order but wave and order
-        # don't get used until the detector->grism_detector transform
-        xcenter, ycenter, _, _ = sky_to_detector(
-            obj.sky_centroid.icrs.ra.value, obj.sky_centroid.icrs.dec.value, 1, 1
+    grism_objects = []  # the return list of GrismObjects
+    if len(filtered_objects) == 0:
+        log.info("Total of 0 grism objects defined")
+        log.warning("No grism objects saved; check catalog or step params")
+        return grism_objects
+
+    # Gather all per-source values needed for the vectorized WCS calls below
+    n_objects = len(filtered_objects)
+    icrs_ra = np.empty(n_objects)
+    icrs_dec = np.empty(n_objects)
+    ra_center = np.empty(n_objects)
+    dec_center = np.empty(n_objects)
+    # Corner rows are ordered (ll, lr, ul, ur) to match get_bounding_box_extents.
+    ra_corners = np.empty((4, n_objects))
+    dec_corners = np.empty((4, n_objects))
+    for i, obj in enumerate(filtered_objects):
+        icrs_ra[i] = obj.sky_centroid.icrs.ra.value
+        icrs_dec[i] = obj.sky_centroid.icrs.dec.value
+        ra_center[i] = obj.sky_centroid.ra.value
+        dec_center[i] = obj.sky_centroid.dec.value
+        ra_corners[:, i] = (
+            obj.sky_bbox_ll.ra.value,
+            obj.sky_bbox_lr.ra.value,
+            obj.sky_bbox_ul.ra.value,
+            obj.sky_bbox_ur.ra.value,
+        )
+        dec_corners[:, i] = (
+            obj.sky_bbox_ll.dec.value,
+            obj.sky_bbox_lr.dec.value,
+            obj.sky_bbox_ul.dec.value,
+            obj.sky_bbox_ur.dec.value,
         )
 
-        order_bounding = {}
-        waverange = {}
-        partial_order = {}
-        for order in wavelength_range:
-            # range_select = [(x[2], x[3]) for x in wavelengthrange \
-            # if (x[0] == order and x[1] == filter_name)]
-            # The orders of the bounding box in the non-dispersed image
-            # drive the extraction extent. The location of the min and
-            # max wavelengths for each order are used to get the
-            # location of the +/- sides of the bounding box in the
-            # grism image
-            lmin, lmax = wavelength_range[order]
-            ra = np.array(
-                [
-                    obj.sky_bbox_ll.ra.value,
-                    obj.sky_bbox_lr.ra.value,
-                    obj.sky_bbox_ul.ra.value,
-                    obj.sky_bbox_ur.ra.value,
-                ]
-            )
-            dec = np.array(
-                [
-                    obj.sky_bbox_ll.dec.value,
-                    obj.sky_bbox_lr.dec.value,
-                    obj.sky_bbox_ul.dec.value,
-                    obj.sky_bbox_ur.dec.value,
-                ]
-            )
-            x1, y1, _, _, _ = sky_to_grism(ra, dec, lmin, order)
-            x2, y2, _, _, _ = sky_to_grism(ra, dec, lmax, order)
+    # save the image frame center of each object
+    # takes in ra, dec, wavelength, order but wave and order
+    # don't get used until the detector->grism_detector transform
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore", category=RuntimeWarning, message=".*the trace polynomial is not monotonic"
+        )
+        xcenters, ycenters, _, _ = sky_to_detector(icrs_ra, icrs_dec, 1, 1)
 
-            xstack = np.hstack([x1, x2])
-            ystack = np.hstack([y1, y2])
+    # Per-object accumulators for the per-order results computed below.
+    order_boundings = [{} for _ in filtered_objects]
+    waveranges = [{} for _ in filtered_objects]
+    partial_orders = [{} for _ in filtered_objects]
 
-            # Subarrays are only allowed in nircam tsgrism mode. The polynomial transforms
-            # only work with the full frame coordinates.
-            # The code here is called during extract_2d,
-            # and is creating bounding boxes which should be in the full frame coordinates,
-            # it just uses the input catalog and the magnitude
-            # to limit the objects that need bounding boxes.
+    for order in wavelength_range:
+        # The orders of the bounding box in the non-dispersed image
+        # drive the extraction extent. The location of the min and
+        # max wavelengths for each order are used to get the
+        # location of the +/- sides of the bounding box in the
+        # grism image
+        lmin, lmax = wavelength_range[order]
 
-            # Tsgrism is always supposed to have the source object at the same pixel, and that is
-            # hardcoded into the transforms.
-            # At least a while ago, the 2d extraction for tsgrism mode
-            # didn't call this bounding box code. So I think it's safe to leave the subarray
-            # subtraction out, i.e. do not subtract x/ystart.
+        # Subarrays are only allowed in nircam tsgrism mode. The polynomial transforms
+        # only work with the full frame coordinates.
+        # The code here is called during extract_2d,
+        # and is creating bounding boxes which should be in the full frame coordinates,
+        # it just uses the input catalog and the magnitude
+        # to limit the objects that need bounding boxes.
 
-            xmin = np.nanmin(xstack)
-            xmax = np.nanmax(xstack)
-            ymin = np.nanmin(ystack)
-            ymax = np.nanmax(ystack)
+        # Tsgrism is always supposed to have the source object at the same pixel, and that is
+        # hardcoded into the transforms.
+        # At least a while ago, the 2d extraction for tsgrism mode
+        # didn't call this bounding box code. So I think it's safe to leave the subarray
+        # subtraction out, i.e. do not subtract x/ystart.
+        xmins, xmaxs, ymins, ymaxs = get_bounding_box_extents(
+            ra_corners, dec_corners, sky_to_grism, lmin, lmax, order
+        )
+
+        if wfss_extract_half_height is not None:
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore",
+                    category=RuntimeWarning,
+                    message=".*the trace polynomial is not monotonic",
+                )
+                centers_x, centers_y, _, _, _ = sky_to_grism(
+                    ra_center, dec_center, (lmin + lmax) / 2, order
+                )
+
+        for i, obj in enumerate(filtered_objects):
+            xmin, xmax, ymin, ymax = xmins[i], xmaxs[i], ymins[i], ymaxs[i]
 
             if wfss_extract_half_height is not None and not obj.is_extended:
                 if input_model.meta.wcsinfo.dispersion_direction == 2:
-                    ra_center, dec_center = (
-                        obj.sky_centroid.ra.value,
-                        obj.sky_centroid.dec.value,
-                    )
-                    center, _, _, _, _ = sky_to_grism(
-                        ra_center, dec_center, (lmin + lmax) / 2, order
-                    )
-                    xmin = center - wfss_extract_half_height
-                    xmax = center + wfss_extract_half_height
+                    xmin = centers_x[i] - wfss_extract_half_height
+                    xmax = centers_x[i] + wfss_extract_half_height
                 elif input_model.meta.wcsinfo.dispersion_direction == 1:
-                    ra_center, dec_center = (
-                        obj.sky_centroid.ra.value,
-                        obj.sky_centroid.dec.value,
-                    )
-                    _, center, _, _, _ = sky_to_grism(
-                        ra_center, dec_center, (lmin + lmax) / 2, order
-                    )
-                    ymin = center - wfss_extract_half_height
-                    ymax = center + wfss_extract_half_height
+                    ymin = centers_y[i] - wfss_extract_half_height
+                    ymax = centers_y[i] + wfss_extract_half_height
                 else:
                     raise ValueError("Cannot determine dispersion direction.")
 
-            # Convert floating-point corner values to whole pixel indexes
-            xmin = gwutils.to_index(xmin)
-            xmax = gwutils.to_index(xmax)
-            ymin = gwutils.to_index(ymin)
-            ymax = gwutils.to_index(ymax)
+            # Convert floating-point corner values to whole pixel indexes,
+            # avoiding NaNs because gwutils.to_index has undefined behavior with NaNs
+            xmin, xmax, ymin, ymax = (
+                gwutils.to_index(var) if np.isfinite(var) else np.nan
+                for var in (xmin, xmax, ymin, ymax)
+            )
 
             # Don't add objects and orders that are entirely off the detector.
             # "partial_order" marks objects that are near enough to the detector
@@ -615,29 +645,30 @@ def _create_grism_bbox(
                     log.debug(f"Partial order on detector for obj: {obj.label} order: {order}")
 
             if not exclude:
-                order_bounding[order] = ((ymin, ymax), (xmin, xmax))
-                waverange[order] = (lmin, lmax)
-                partial_order[order] = ispartial
+                order_boundings[i][order] = ((ymin, ymax), (xmin, xmax))
+                waveranges[i][order] = (lmin, lmax)
+                partial_orders[i][order] = ispartial
             if exclude and source_ids is not None:
                 # If source_ids is specified, we want to warn for excluded objects
                 log.warning(
                     f"Excluding requested object: {obj.label}, order {order} (off detector)"
                 )
 
-        if len(order_bounding) > 0:
+    for i, obj in enumerate(filtered_objects):
+        if len(order_boundings[i]) > 0:
             grism_objects.append(
                 GrismObject(
                     sid=obj.label,
-                    order_bounding=order_bounding,
+                    order_bounding=order_boundings[i],
                     sky_centroid=obj.sky_centroid,
-                    partial_order=partial_order,
-                    waverange=waverange,
+                    partial_order=partial_orders[i],
+                    waverange=waveranges[i],
                     sky_bbox_ll=obj.sky_bbox_ll,
                     sky_bbox_lr=obj.sky_bbox_lr,
                     sky_bbox_ul=obj.sky_bbox_ul,
                     sky_bbox_ur=obj.sky_bbox_ur,
-                    xcentroid=xcenter,
-                    ycentroid=ycenter,
+                    xcentroid=xcenters[i],
+                    ycentroid=ycenters[i],
                     is_extended=obj.is_extended,
                     isophotal_abmag=obj.isophotal_abmag,
                 )
@@ -655,7 +686,6 @@ def _create_grism_bbox(
         # Create a final grism object list containing only the N brightest objects
         final_objects = grism_objects[:nbright]
     del grism_objects
-
     log.info(f"Total of {len(final_objects)} grism objects defined")
     if len(final_objects) == 0:
         log.warning("No grism objects saved; check catalog or step params")
@@ -742,7 +772,7 @@ def update_s_region_lrs(model, reference_files):
     reference_files : list
         List of reference files for assign_wcs.
     """
-    refmodel = MiriLRSSpecwcsModel(reference_files["specwcs"])
+    refmodel = dm.MiriLRSSpecwcsModel(reference_files["specwcs"])
 
     v2vert1 = refmodel.meta.v2_vert1
     v2vert2 = refmodel.meta.v2_vert2
@@ -968,41 +998,48 @@ def velocity_correction(velosys):
 
 def wrap_ra(ravalues):
     """
-    Test for 0/360 wrapping in RA values.
+    Test for 0/360 wrapping in RA values and filter out non-finite values.
 
-    If exists it makes it difficult to determine
-    RA range of a region on the sky. This problem is solved by putting them all
-    on "one side" of 0/360 border.
+    If RA wrapping exists it makes it difficult to determine the
+    RA range of a region on the sky. This problem is solved by putting all
+    the points either around 0 degrees or 360 degrees.
+
+    This is just a thin wrapper around the astropy.coordinates.wrap_at function,
+    where we test for a large difference between the min and max RA values to
+    determine if wrapping correction is needed, and then apply it if necessary.
 
     Parameters
     ----------
-    ravalues : ndarray
+    ravalues : ndarray or list
         The input RA values
 
     Returns
     -------
-    ndarray
-        A numpy array of RA values all on "same side" of 0/360 border
+    ndarray or list
+        A numpy array or list of RA values all around either 0 or 360 degrees
     """
     ravalues_array = np.array(ravalues)
     index_good = np.where(np.isfinite(ravalues_array))
     ravalues_wrap = ravalues_array[index_good].copy()
-    median_ra = np.nanmedian(ravalues_wrap)
+    max_ra = np.nanmax(ravalues_wrap)
+    min_ra = np.nanmin(ravalues_wrap)
+    if max_ra - min_ra > 180.0:
+        # Decide which value to wrap at using the median
+        median_ra = np.nanmedian(ravalues_wrap)
+        # If there are an equal number of values near 0 and 360 degrees, the median will be near
+        # 180 degrees.  In that case we default to wrapping at 0 degrees.
+        if median_ra > 270.0:
+            # Most values are near 360 degrees rather than 0 degrees
+            wrap_angle = 540.0 * u.deg
+        else:
+            # Most values are near 0 degrees rather than 360 degrees
+            wrap_angle = 180.0 * u.deg
+        ravalues_wrap = astropy.coordinates.Angle(ravalues_wrap * u.deg).wrap_at(wrap_angle).value
 
-    # using median to test if there is any wrapping going on
-    wrap_index = np.where(np.fabs(ravalues_wrap - median_ra) > 180.0)
-    nwrap = wrap_index[0].size
-
-    # get all the ra on the same "side" of 0/360
-    if nwrap != 0 and median_ra < 180:
-        ravalues_wrap[wrap_index] = ravalues_wrap[wrap_index] - 360.0
-
-    if nwrap != 0 and median_ra > 180:
-        ravalues_wrap[wrap_index] = ravalues_wrap[wrap_index] + 360.0
-
-    # if the input ravaules are a list - return a list
+    # if the input ravalues are a list, return a list
     if isinstance(ravalues, list):
         ravalues = ravalues_wrap.tolist()
+        return ravalues
 
     return ravalues_wrap
 
@@ -1031,6 +1068,115 @@ def in_ifu_slice(slice_wcs, ra, dec, lam):
     onslice_ind = np.isclose(slx, slx_center, atol=5e-4)
 
     return onslice_ind
+
+
+def get_mosaic_member_tweak(input_model):
+    """
+    Given input model with associated direct image, find matching image WCS tweak.
+
+    Attempt to open the listed direct image mosaic, find the mosaic member tweak
+    with matching visit that is closest in pointing to the input model,
+    and return the affine transformation applied (matrix and shift).
+
+    Parameters
+    ----------
+    input_model : `~stdatamodels.jwst.datamodels.ImageModel`
+        The input data to match.
+
+    Returns
+    -------
+    matrix : ndarray or None
+        The 2D affine transformation matrix. Returns None if no match found.
+    shift : ndarray or None
+        The x and y translation in the tangent plane, in arcsec. Returns None
+        if no match found.
+    """
+    matrix, shift = None, None
+    direct_file = input_model.meta.direct_image
+
+    # Check for a direct image
+    if direct_file is None:
+        log.warning("No direct image file identified.")
+        return matrix, shift
+
+    # Try to open the direct image
+    try:
+        with dm.open(direct_file) as direct:
+            tweak_table = getattr(direct, "tweak_table", None)
+    except FileNotFoundError:
+        log.warning(f"Direct image file {direct_file} not found.")
+        return matrix, shift
+
+    # Check if there was a tweak table
+    if tweak_table is None:
+        log.info("Direct image has no tweak_table attribute; no WCS tweaks will be applied.")
+        return matrix, shift
+
+    # Check for a matching visit id
+    visit_id = input_model.meta.observation.visit_id
+    match_visit = tweak_table["VISIT_ID"] == visit_id
+    if not np.any(match_visit):
+        log.info(
+            f"No matching tweak for visit ID {visit_id} in direct image tweak_table."
+            " No WCS tweak will be applied."
+        )
+        return matrix, shift
+
+    matches = tweak_table[match_visit]
+    if len(matches) == 1:
+        # Just one match for the visit id
+        match = matches[0]
+    else:
+        # Multiple matches - take the closest
+        spec_coord = coord.SkyCoord(
+            input_model.meta.wcsinfo.ra_ref,
+            input_model.meta.wcsinfo.dec_ref,
+            unit=(u.deg, u.deg),
+        )
+        img_coord = coord.SkyCoord(matches["RA_REF"], matches["DEC_REF"], unit=(u.deg, u.deg))
+        sep = img_coord.separation(spec_coord)
+        match = matches[np.argmin(sep.value)]
+
+    log.info(f"Applying WCS tweak from mosaic member {match['FILENAME']}")
+
+    matrix = np.array(
+        [[match["MATRIX_00"], match["MATRIX_01"]], [match["MATRIX_10"], match["MATRIX_11"]]]
+    )
+    shift = np.array([match["SHIFT_X"], match["SHIFT_Y"]])
+    log.debug(f"Affine matrix: [{matrix[0]}, {matrix[1]}]")
+    log.debug(f"Shift: {shift}")
+
+    return matrix, shift
+
+
+def apply_mosaic_member_tweak(input_model, image_pipeline):
+    """
+    Apply a WCS tweak from a direct image member to a WFSS image pipeline.
+
+    Parameters
+    ----------
+    input_model : `~stdatamodels.jwst.datamodels.ImageModel`
+        Input WFSS model.
+    image_pipeline : list
+        Image transforms for the WFSS model.
+
+    Returns
+    -------
+    corrected_pipeline : list of tuple
+        The image pipeline with the tweak applied, if found.
+    """
+    matrix, shift = get_mosaic_member_tweak(input_model)
+    if matrix is not None and shift is not None:
+        # Found tweak: apply it to the image pipeline
+        corrector = JWSTWCSCorrector(WCS(image_pipeline), input_model.meta.wcsinfo.instance)
+        corrector.set_correction(matrix=matrix, shift=shift)
+
+        # make a list of tuples to return as the pipeline, for compatibility with
+        # return values from existing imaging pipelines
+        corrected_pipeline = [(step.frame, step.transform) for step in corrector.wcs.pipeline]
+        return corrected_pipeline
+    else:
+        return image_pipeline
 
 
 def update_fits_wcsinfo(
@@ -1253,6 +1399,10 @@ def wfss_imaging_wcs(wfss_model, imaging, bbox=None, **kwargs):
     ystart = wfss_model.meta.subarray.ystart
     reference_files = get_wcs_reference_files(wfss_model)
     image_pipeline = imaging(wfss_model, reference_files)
+
+    # Apply WCS tweak from the direct image if needed
+    image_pipeline = apply_mosaic_member_tweak(wfss_model, image_pipeline)
+
     imwcs = WCS(image_pipeline)
     if bbox is not None:
         imwcs.bounding_box = bbox

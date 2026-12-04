@@ -1,0 +1,1 @@
+Fix a bug in the calwebb_detector1 implementation of clean_flicker_noise, masking saturated pixels that should not be used in determining the 1/f signal.
