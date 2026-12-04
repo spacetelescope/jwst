@@ -63,8 +63,14 @@ def test_duplicate_generate():
     assert asn["asn_id"] == "o029"
 
 
-def test_duplicate_main():
-    """Test the same but with Main."""
+def test_duplicate_main_discover():
+    """Test the same but with Main.
+
+    This test used to build two associations, one
+    with a reasonable obsid and one discovered. But
+    discovery is now off by default (as docs suggest).
+    """
+
     cmd_args = [
         get_pkg_data_filename("data/pool_duplicate.csv", package="jwst.associations.tests"),
         "--dry-run",
@@ -75,9 +81,9 @@ def test_duplicate_main():
 
     generated = Main.cli(cmd_args)
     asns = generated.associations
-    assert len(asns) == 2
+    assert len(asns) == 1
     asn_types = set([asn["asn_type"] for asn in asns])
     assert len(asn_types) == 1
     assert "image3" in asn_types
     asn_ids = set([asn["asn_id"] for asn in asns])
-    assert asn_ids == set(("a3001", "o029"))
+    assert asn_ids == set(["o029"])
