@@ -11,6 +11,7 @@ from jwst.associations.lib.dms_base import (
     Constraint_TargetAcq,
     Constraint_TSO,
     DMSAttrConstraint,
+    get_detector,
     nissoss_calibrated_filter,
     nrccoron_valid_detector,
     nrsfss_valid_detector,
@@ -885,6 +886,21 @@ class Asn_Lv3TSO(AsnMixin_Science):
                             name="grism_clear",
                             sources=["pupil"],
                             value="clear|gdhs0|gdhs60",
+                        ),
+                        # Next 2 rules are to prevent simultaneous extraction of 2
+                        # locations for NRC grism tso3
+                        DMSAttrConstraint(
+                            name="filters_nrca1",
+                            sources=["filter"],
+                            value=["F444W"],
+                            onlyif=lambda item: get_detector(item) == "nrca1",
+                        ),
+                        DMSAttrConstraint(
+                            name="filters_nrca3",
+                            sources=["filter"],
+                            value=["F277W|F322W2|F356W"],
+                            onlyif=lambda item: get_detector(item) == "nrca3",
+                            force_unique=False,
                         ),
                     ]
                 ),
