@@ -4,6 +4,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import stdatamodels.jwst.datamodels as dm
+from astropy.modeling.models import Mapping
 from stcal.alignment import combine_sregions
 
 # step imports
@@ -469,7 +470,8 @@ class Spec3Pipeline(Pipeline):
             try:
                 with dm.open(cal_model_list[0].meta.direct_image) as mosaic_model:
                     direct_wcs = mosaic_model.meta.wcs
-            except FileNotFoundError:
+            # TypeError for None entry, FileNotFoundError if file not present
+            except (TypeError, FileNotFoundError):
                 log.info("Direct image mosaic not available.")
                 direct_wcs = cal_model_list[0].meta.wcs
 
@@ -479,14 +481,14 @@ class Spec3Pipeline(Pipeline):
         else:
             det2world = direct_wcs.get_transform("detector", "world")
 
-        try:
-            sregion = combine_sregions(input_sregions, det2world)
-        except ValueError as e:
-            log.warning(
-                "Could not combine S_REGIONs: %s. Output S_REGION will not be set.", repr(e)
-            )
-            return
+        mapping1 = Mapping((0, 1, 0, 1))  # last two are placeholders and don't do anything
+        mapping1.inverse = Mapping((0, 1), n_inputs=4)
+        mapping2 = Mapping((0, 1), n_inputs=4)
+        mapping2.inverse = Mapping((0, 1, 0, 1))
+        det2world = mapping1 | det2world | mapping2
 
-        log.debug(f"Setting S_REGION for combined footprint to: {sregion}")
+        sregion = combine_sregions(input_sregions, det2world)
+
+        log.info(f"Setting S_REGION for combined footprint to: {sregion}")
 
         wfss_model.spec[0].s_region = sregion
