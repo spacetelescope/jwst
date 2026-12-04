@@ -151,10 +151,11 @@ def make_wfss_multiexposure(input_list):
         spec_table = fltdata_by_exposure[i]
         ext = dm.WFSSSpecModel(spec_table)
 
-        # Set default units from the model schema
-        set_schema_units(ext)
-        # copy units from the example specmodel, overriding the schema defaults where applicable
+        # copy units from the example specmodel
         copy_column_units(example_spec, ext)
+
+        # Set default units from the model schema, ignoring already set
+        set_schema_units(ext)
 
         # copy metadata
         ext.filename = exposure_counter[exposure_number]["filename"]

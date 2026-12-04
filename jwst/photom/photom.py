@@ -984,16 +984,18 @@ class DataSet:
             spec.spec_table.BKGD_VAR_RNOISE[self.integ_row] *= conversion**2.0
             spec.spec_table.BKGD_VAR_FLAT[self.integ_row] *= conversion**2.0
 
-            spec.spec_table.columns["FLUX"].unit = flux_unit
-            spec.spec_table.columns["FLUX_ERROR"].unit = flux_unit
-            spec.spec_table.columns["FLUX_VAR_POISSON"].unit = flux_squared_unit
-            spec.spec_table.columns["FLUX_VAR_RNOISE"].unit = flux_squared_unit
-            spec.spec_table.columns["FLUX_VAR_FLAT"].unit = flux_squared_unit
-            spec.spec_table.columns["BACKGROUND"].unit = flux_unit
-            spec.spec_table.columns["BKGD_ERROR"].unit = flux_unit
-            spec.spec_table.columns["BKGD_VAR_POISSON"].unit = flux_squared_unit
-            spec.spec_table.columns["BKGD_VAR_RNOISE"].unit = flux_squared_unit
-            spec.spec_table.columns["BKGD_VAR_FLAT"].unit = flux_squared_unit
+            # TODO: confirm flux unit. The photmj value may be delivered as Jy, not MJy,
+            #  for calibrating extracted SOSS spectra.
+            spec.spec_table_units.FLUX = flux_unit
+            spec.spec_table_units.FLUX_ERROR = flux_unit
+            spec.spec_table_units.FLUX_VAR_POISSON = flux_squared_unit
+            spec.spec_table_units.FLUX_VAR_RNOISE = flux_squared_unit
+            spec.spec_table_units.FLUX_VAR_FLAT = flux_squared_unit
+            spec.spec_table_units.BACKGROUND = flux_unit
+            spec.spec_table_units.BKGD_ERROR = flux_unit
+            spec.spec_table_units.BKGD_VAR_POISSON = flux_squared_unit
+            spec.spec_table_units.BKGD_VAR_RNOISE = flux_squared_unit
+            spec.spec_table_units.BKGD_VAR_FLAT = flux_squared_unit
 
         elif isinstance(self.input, datamodels.WFSSMultiSpecModel) or self.exptype == "NRC_TSGRISM":
             spec = self.input.spec[self.specnum]
