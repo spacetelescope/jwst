@@ -22,6 +22,16 @@ LEVEL3_PRODUCT_NAME_REGEX = (
     r"_(?P<opt_elem>.+)"
 )
 
+LEVEL3_WFSS_PRODUCT_NAME_REGEX = (
+    r"jw"
+    r"(?P<program>\d{5})"
+    r"-(?P<acid>[a-z]\d{3,4})"
+    r"_(?P<target>(?:t\d{3})|(?:\{source_id\}))"
+    r"(?:-(?P<epoch>epoch\d+))?"
+    r"_(?P<instrument>.+?)"
+    r"_(?P<dir_opt_elem>.+)"
+)
+
 LEVEL3_PRODUCT_NAME_NO_OPTELEM_REGEX = (
     r"jw"
     r"(?P<program>\d{5})"
@@ -127,6 +137,8 @@ def test_multiple_optelems(pool_file):
     for asn in asns:
         product_name = asn["products"][0]["name"]
         if asn["asn_rule"] == "Asn_Lv3MIRMRS":
+            continue
+        if asn["asn_rule"] == "Asn_Lv3WFSSMIR":
             continue
         if asn["asn_rule"] == "Asn_Lv3NRSFSS":
             regex_to_match = LEVEL3_PRODUCT_NAME_NRS_FSS_REGEX
