@@ -1,0 +1,1 @@
+Mask out nan-valued inputs to an interpolation function during generation of SOSS PSF tilt arrays.
