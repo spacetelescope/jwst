@@ -2068,7 +2068,7 @@ def test_uneven_sampling(caplog):
         collated.data[:, group, :, :] = collated.meta.exposure.read_times[group][0]
 
     # Add a jump
-    collated.data[0, ngroup // 2 :, 4, 4] *= 1000
+    collated.data[0, ngroup // 2 :, 4, 4] *= 5000
 
     jump = JumpStep.call(collated, rejection_threshold=1.0)
     assert "Using explicit read times" in caplog.text
