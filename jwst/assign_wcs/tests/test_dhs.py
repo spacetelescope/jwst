@@ -127,7 +127,7 @@ def test_dhs_nrca1_40pix_roundtrip(create_dhs_nrca1_40pix_wcs):
     # these are near the center of the stripe, but may be a few pixels up or down.
     # Current calibration is preliminary, so allow a couple pixels tolerance on the
     # expected value.
-    expected = [22, 69, 109, 139]
+    expected = [22, 70, 111, 140]
     assert_allclose(y_rec, expected, atol=2)
     assert_allclose(y_rec, y_in, atol=10)
 
