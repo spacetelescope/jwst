@@ -887,6 +887,13 @@ class Asn_Lv3TSO(AsnMixin_Science):
                             sources=["pupil"],
                             value="clear|gdhs0|gdhs60",
                         ),
+                    ]
+                ),
+                Constraint(
+                    [
+                        DMSAttrConstraint(
+                            name="restricted_ts", sources=["exp_type"], value="nrc_tsgrism"
+                        ),
                         # Next 2 rules are to prevent simultaneous extraction of 2
                         # locations for NRC grism tso3
                         DMSAttrConstraint(
@@ -900,17 +907,8 @@ class Asn_Lv3TSO(AsnMixin_Science):
                             sources=["filter"],
                             value=["F277W|F322W2|F356W"],
                             onlyif=lambda item: get_detector(item) == "nrca3",
-                            force_unique=False,
                         ),
-                    ]
-                ),
-                Constraint(
-                    [
-                        DMSAttrConstraint(
-                            name="restricted_ts", sources=["exp_type"], value="nrc_tsgrism"
-                        ),
-                        DMSAttrConstraint(name="module", sources=["detector"], value="nrcblong"),
-                    ]
+                    ],
                 ),
                 DMSAttrConstraint(
                     name="subarray",
