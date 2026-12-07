@@ -127,7 +127,7 @@ include = ["jwst*"]
 
 [tool.setuptools.package-data]
 "*" = [
-    "*.",
+    "*.asdf",
     "*.cfg",
     "tests/data/*.csv",
     "tests/data/*.ecsv",
@@ -142,7 +142,7 @@ include = ["jwst*"]
     "*.hdr",
 ]
 "jwst.lib.tests" = [
-    "data/*.",
+    "data/*.asdf",
     "data/**/*.db",
     "data/**/*.xml",
     "data/*.ecsv",
