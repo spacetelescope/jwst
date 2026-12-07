@@ -22,16 +22,6 @@ LEVEL3_PRODUCT_NAME_REGEX = (
     r"_(?P<opt_elem>.+)"
 )
 
-LEVEL3_WFSS_PRODUCT_NAME_REGEX = (
-    r"jw"
-    r"(?P<program>\d{5})"
-    r"-(?P<acid>[a-z]\d{3,4})"
-    r"_(?P<target>(?:t\d{3})|(?:\{source_id\}))"
-    r"(?:-(?P<epoch>epoch\d+))?"
-    r"_(?P<instrument>.+?)"
-    r"_(?P<dir_opt_elem>.+)"
-)
-
 LEVEL3_PRODUCT_NAME_NO_OPTELEM_REGEX = (
     r"jw"
     r"(?P<program>\d{5})"
