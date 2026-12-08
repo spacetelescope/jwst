@@ -1476,13 +1476,14 @@ def do_correction(
                 if median_image is not None:
                     # subtract the median ramp
                     image = input_data[i, j] - median_image[i, j]
+                    dq = input_model.groupdq[i, j]
                 else:
                     # subtract the current group from the next one
                     image = input_data[i, j + 1] - input_data[i, j]
                     dq = input_model.groupdq[i, j + 1]
 
-                    # Mask any DNU and JUMP pixels
-                    _mask_unusable(mask, dq)
+                # Mask any DNU, SAT, and JUMP pixels
+                _mask_unusable(mask, dq)
 
             # Clean the image
             cleaned_image, background, success = _clean_one_image(
