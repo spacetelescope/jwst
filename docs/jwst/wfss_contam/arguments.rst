@@ -43,7 +43,7 @@ The ``wfss_contam`` step uses the following optional arguments.
   Decreasing this value will typically reduce the memory usage of the step. The effect on runtime
   depends on the machine hardware and whether multi-processing is enabled.
 
-``--pdt_spacing`` (int, default=None)
+``--interp_spacing`` (int, default=None)
   Spacing of the grid point sampling along the x and y
   axes when building a cached lookup table that approximates the direct-to-grism
   transform used to disperse each pixel. Since the trace shape varies smoothly across the
@@ -52,10 +52,23 @@ The ``wfss_contam`` step uses the following optional arguments.
   amount of accuracy. The default value of ``None`` means that no lookup table is
   used and the exact transform is evaluated for every pixel.
 
-``--pdt_wl_oversample`` (float, default=None)
+``--interp_wl_oversample`` (float, default=None)
   Oversampling factor for the trace lookup table's wavelength grid.
   The default value of ``None`` means that the wavelength grid of the lookup table matches
   the grid specified by ``--wl_oversample``.
+
+``--save_pdt`` (bool, default=False)
+  Save newly computed PDT tables to a cache in ``--pdt_directory`` for reuse.
+  If ``--force_recompute_pdt`` is set to ``True``, saving will overwrite the existing cache
+  with a warning.  If a cache is found and ``--force_recompute_pdt`` is ``False``, the step
+  will reuse the existing PDT tables and ``--save_pdt`` will have no effect.
+
+``--force_recompute_pdt`` (bool, default=False)
+  Ignore any existing PDT saved in the ``--pdt_directory`` and recompute it from scratch.
+
+``--pdt_directory`` (string, default=None)
+  Directory for saving or loading the cache. Defaults to ``<input root>_pdt`` under
+  the step's output directory.
 
 Polynomial fitting parameters
 -----------------------------

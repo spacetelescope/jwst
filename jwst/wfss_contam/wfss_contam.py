@@ -601,14 +601,17 @@ def contam_corr(
     max_cores,
     orders=None,
     magnitude_limit=None,
-    max_pixels_per_chunk=5e4,
+    max_pixels_per_chunk=5000,
     oversample_factor=2,
     polyfit_degree=None,
     n_iterations=1,
     l2_alpha=0.1,
     rejection_threshold=0.1,
-    pdt_spacing=None,
-    pdt_wl_oversample=1,
+    interp_spacing=None,
+    interp_wl_oversample=1,
+    save_pdt=False,
+    load_pdt=False,
+    pdt_directory=None,
 ):
     """
     Correct contamination in WFSS spectral cutouts.
@@ -660,16 +663,22 @@ def contam_corr(
     rejection_threshold : float, optional
         Threshold for rejecting fits based on the fitted constant term coefficient, passed to
         `~jwst.wfss_contam.wavefit.fit_cutout_by_basis_images`.
-    pdt_spacing : int, optional
+    interp_spacing : int, optional
         Pixel spacing along each of the x, y, and wavelength axes when
         building the PDT. If None, the exact grism-to-detector transform
         will be evaluated at every pixel.
-    pdt_wl_oversample : float, optional
+    interp_wl_oversample : float, optional
         Oversampling factor for the pixel dispersion table wavelength grid, relative to the
         native dispersion scale. If None, the lookup table's wavelength grid
         exactly matches the dispersal wavelength grid, allowing wavelength-axis
         interpolation to be skipped entirely when evaluating the PDT. Only
-        used if ``pdt_spacing`` is not None.
+        used if ``interp_spacing`` is not None.
+    save_pdt : bool, optional
+        Whether to save the pixel dispersion table (PDT) to ``pdt_directory`` for reuse.
+    load_pdt : bool, optional
+        Whether to reuse a PDT cache already present in ``pdt_directory``.
+    pdt_directory : str or Path, optional
+        Location of the PDT cache. Required when ``save_pdt`` or ``load_pdt`` is True.
 
     Returns
     -------
@@ -678,7 +687,15 @@ def contam_corr(
         each slit's ``contamcorr_data`` attribute. The original ``data`` arrays are unchanged.
     simul_model : `~stdatamodels.jwst.datamodels.ImageModel`
         Full-frame simulated image of the grism exposure
+
+    Raises
+    ------
+    ValueError
+        If ``pdt_directory`` is None while ``save_pdt`` or ``load_pdt`` is True.
     """
+    if (save_pdt or load_pdt) and pdt_directory is None:
+        raise ValueError("pdt_directory is required when saving or loading a PDT cache")
+
     max_available_cores = multiprocessing.cpu_count()
     # don't worry about case where nchunks < ncpus; just set nchunks large for now
     ncpus = compute_num_cores(max_cores, 1e10, max_available_cores)
@@ -757,6 +774,9 @@ def contam_corr(
             max_pixels_per_chunk=max_pixels_per_chunk,
             oversample_factor=oversample_factor,
             band_wavelengths=band_wavelengths,
+            save_pdt=save_pdt,
+            load_pdt=load_pdt,
+            pdt_directory=pdt_directory,
         )
 
     no_sources = True
@@ -833,8 +853,8 @@ def contam_corr(
             sens_response,
             selected_ids,
             basis_models=basis_models,
-            pdt_spacing=pdt_spacing,
-            pdt_wl_oversample=pdt_wl_oversample,
+            interp_spacing=interp_spacing,
+            interp_wl_oversample=interp_wl_oversample,
         )
 
     if no_sources:

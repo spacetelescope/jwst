@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from copy import deepcopy
 from pathlib import Path
 
@@ -6,6 +7,7 @@ import pytest
 import stdatamodels.jwst.datamodels as dm
 
 from jwst.tests.helpers import _help_pytest_warns
+from jwst.wfss_contam import wfss_contam
 from jwst.wfss_contam.wfss_contam_step import WfssContamStep
 
 
@@ -53,6 +55,51 @@ def multicutoutmodel(
         model.slits.append(cutout)
 
     return model
+
+
+@pytest.mark.parametrize("cache_exists", [False, True])
+@pytest.mark.parametrize("force_recompute", [False, True])
+@pytest.mark.parametrize("save_pdt", [False, True])
+@pytest.mark.parametrize("user_pdt_dir", [False, True])
+def test_pdt_cache_options(
+    tmp_path, monkeypatch, cache_exists, force_recompute, save_pdt, user_pdt_dir
+):
+    """Check that the top-level PDT cache options lead to the expected kwargs passed to contam_corr."""
+    # When no explicit pdt_directory is given, the step should default to
+    # "<output_dir>/<input root>_pdt"
+    fname_root = "this_exposure"
+    directory = tmp_path / ("custom_cache" if user_pdt_dir else f"{fname_root}_pdt")
+    if cache_exists:
+        # Simulate a cache directory left over from a previous run
+        directory.mkdir()
+    step = WfssContamStep(
+        output_dir=str(tmp_path),
+        pdt_directory=str(directory) if user_pdt_dir else None,
+        force_recompute_pdt=force_recompute,
+        save_pdt=save_pdt,
+    )
+    # Expected load_pdt logic is to only reuse a cache that
+    # exists and is not force-ignored via force_recompute_pdt
+    reuse_cache = cache_exists and not force_recompute
+
+    # Monkeypatch contam_corr to just make some asserts on its input kwargs,
+    # instead of actually running anything.
+    def contam_corr_check_options(model, *args, **kwargs):
+        assert Path(kwargs["pdt_directory"]) == directory
+        assert kwargs["load_pdt"] is reuse_cache
+        assert kwargs["save_pdt"] is save_pdt
+        return model, None
+
+    with dm.MultiSlitModel() as model:
+        model.meta.filename = f"{fname_root}_cal.fits"
+        # Monkeypatch everything else process() would normally need
+        # so only the PDT cache option handling is tested.
+        monkeypatch.setattr(step, "prepare_output", lambda *args, **kwargs: model)
+        monkeypatch.setattr(step, "get_reference_file", lambda *args: "reference.fits")
+        monkeypatch.setattr(dm, "WavelengthrangeModel", lambda *args: nullcontext())
+        monkeypatch.setattr(dm, "open", lambda *args: nullcontext())
+        monkeypatch.setattr(wfss_contam, "contam_corr", contam_corr_check_options)
+        step.process(model)
 
 
 def test_wfss_contam_step(tmp_cwd, multicutoutmodel):
@@ -169,9 +216,11 @@ def test_wfss_contam_step_with_polyfit(tmp_cwd, multicutoutmodel):
     result.close()
 
 
-def test_wfss_contam_step_with_trace_pdt(tmp_cwd, multicutoutmodel):
+def test_wfss_contam_step_with_transform_interp(tmp_cwd, multicutoutmodel):
     """Smoke test that the step completes when pdt is requested."""
-    result = WfssContamStep.call(multicutoutmodel, magnitude_limit=25, orders=[1], pdt_spacing=100)
+    result = WfssContamStep.call(
+        multicutoutmodel, magnitude_limit=25, orders=[1], interp_spacing=100
+    )
     assert isinstance(result, dm.MultiSlitModel)
     assert result.meta.cal_step.wfss_contam == "COMPLETE"
     result.close()
