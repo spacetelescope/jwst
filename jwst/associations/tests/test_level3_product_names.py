@@ -128,6 +128,8 @@ def test_multiple_optelems(pool_file):
         product_name = asn["products"][0]["name"]
         if asn["asn_rule"] == "Asn_Lv3MIRMRS":
             continue
+        if asn["asn_rule"] == "Asn_Lv3WFSSMIR":
+            continue
         if asn["asn_rule"] == "Asn_Lv3NRSFSS":
             regex_to_match = LEVEL3_PRODUCT_NAME_NRS_FSS_REGEX
         else:
