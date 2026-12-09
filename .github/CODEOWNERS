@@ -25,7 +25,7 @@
 /jwst/barshadow/			@spacetelescope/jwst-pipeline-maintainers @stscirij @melanieclarke
 /jwst/charge_migration/		@spacetelescope/jwst-pipeline-maintainers @kmacdonald-stsci
 /jwst/clean_flicker_noise/	@spacetelescope/jwst-pipeline-maintainers @melanieclarke @stscirij
-/jwst/combine_1d/			@spacetelescope/jwst-pipeline-maintainers @stscirij @tapastro @melanieclarke
+/jwst/combine_1d/			@spacetelescope/jwst-pipeline-maintainers @pllim @emolter @melanieclarke
 /jwst/coron/				@spacetelescope/jwst-pipeline-maintainers @tapastro
 /jwst/cube_build/			@spacetelescope/jwst-pipeline-maintainers @jemorrison
 /jwst/dark_current/			@spacetelescope/jwst-pipeline-maintainers @tapastro
