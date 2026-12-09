@@ -1,0 +1,1 @@
+Add masking for bad pixels in detector1 ramps for the ``background_method=median_image`` case, to match all other background_method options. Flags masked are DO_NOT_USE, JUMP_DET, and SATURATED.
