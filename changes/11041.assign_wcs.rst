@@ -1,0 +1,2 @@
+Add handling for an offset from a reference y-pixel recorded in the ``specwcs`` file for NIRCam DHS short wave stripes.
+This allows the trace y-values in the file to be used for stripes with either 64 pixel or 40 pixel height.
