@@ -283,8 +283,8 @@ def accumulate_sums(input_spectra, sigma_clip=None, wfss=False):
     n_good = len(index[0])
     if nelem > n_good:
         log.warning(
-            "%d elements of output had no corresponding input data;\n"
-            "    these elements will be omitted.",
+            "%d elements of output had no corresponding input data; "
+            "these elements will be omitted.",
             nelem - n_good,
         )
         wavelength = wavelength[index]
@@ -833,7 +833,10 @@ def _inputspectra_from_tso(ms, exptime_key, input_spectra):
         flux_unit = spec.spec_table.columns["FLUX"].unit
         sb_unit = spec.spec_table.columns["SURF_BRIGHT"].unit
 
-        spec_ra, spec_dec = spec.meta.wcs(0.0)[:2]
+        if getattr(spec.meta, "wcs", None) is not None:
+            spec_ra, spec_dec = spec.meta.wcs(0.0)[:2]
+        else:
+            spec_ra, spec_dec = np.nan, np.nan
 
         for spec_row in spec.spec_table:
             n = spec_row["N_ALONGDISP"]

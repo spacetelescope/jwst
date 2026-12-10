@@ -356,8 +356,13 @@ def tso_multi_spec():
     return tso_multi
 
 
-def test_tso_multi_input(tso_multi_spec):
+@pytest.mark.parametrize("with_wcs", [True, False])
+def test_tso_multi_input(tso_multi_spec, with_wcs):
     """Smoke test to ensure combine_1d works with TSOMultiSpecModel"""
+    if not with_wcs:
+        for spec in tso_multi_spec.spec:
+            spec.meta.wcs = None
+
     result = Combine1dStep.call(tso_multi_spec)
     assert result.meta.cal_step.combine_1d == "COMPLETE"
     assert len(result.spec) == 1
