@@ -402,8 +402,8 @@ def lrs_xytoabl(input_model, reference_files):
     # but we'll handle it as a simple x shift using a linear fit
     # to this relation provided by the CDP.
     # First convert the values in CDP table to subarray x/y
-    xcen_subarray = xcen + zero_point[0]
-    ycen_subarray = ycen + zero_point[1]
+    xcen_subarray = np.asarray(xcen) + zero_point[0]
+    ycen_subarray = np.asarray(ycen) + zero_point[1]
 
     # Fit for X shift as a function of Y
     # Spline fit with enforced smoothness
