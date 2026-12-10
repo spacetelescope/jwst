@@ -35,7 +35,7 @@ dependencies = [
     "stpipe>=2.0.0,<3",
     "synphot>=1.6",
     "tweakwcs>=0.9.3,<0.11",
-    "packaging>=23.0",
+    "packaging>=24.0",
     "importlib-metadata>=4.11.4",
     "jsonschema>=4.8",
 ]
