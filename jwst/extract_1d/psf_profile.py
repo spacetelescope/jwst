@@ -1,8 +1,9 @@
 import logging
+from pathlib import Path
 
 import numpy as np
 from scipy import ndimage, optimize
-from stdatamodels.jwst.datamodels import SpecPsfModel
+from stdatamodels.jwst import datamodels
 
 from jwst.extract_1d.extract1d import extract1d
 from jwst.extract_1d.source_location import middle_from_wcs, nod_pair_location, trace_from_wcs
@@ -34,24 +35,36 @@ def open_psf(psf_refname, slit_name):
     psf_model : `~stdatamodels.jwst.datamodels.SpecPsfModel`
         Returns the EPSF model.
     """
-    try:
-        psf_model = SpecPsfModel(psf_refname)
-    except (ValueError, AttributeError):
-        raise TypeError(f"PSF file {psf_refname} could not be read as SpecPsfModel.") from None
+    if not Path(psf_refname).exists():
+        raise FileNotFoundError(f"PSF reference file {psf_refname} does not exist")
+    with datamodels.open(psf_refname) as psf_model:
+        return_data = True
+        if isinstance(psf_model, datamodels.SpecPsfModel):
+            apertures = psf_model.apertures
+            return_data = False
+        elif isinstance(psf_model, datamodels.MultiSlitModel):
+            apertures = psf_model.slits
+        else:
+            apertures = None
 
-    # Get the right PSF aperture
-    slit_name = str(slit_name).upper()
-    psf_aperture = None
-    for aperture in psf_model.apertures:
-        aper_name = str(aperture.name).upper()
-        if aper_name in ["NONE", "ANY"] or aper_name == slit_name:
-            psf_aperture = aperture
-            break
-    psf_model.close()
+        if apertures is not None:
+            # Get the right PSF aperture
+            slit_name = str(slit_name).upper()
+            psf_aperture = None
+            for aperture in apertures:
+                aper_name = str(aperture.name).upper()
+                if aper_name in ["NONE", "ANY"] or aper_name == slit_name:
+                    psf_aperture = aperture
+                    break
 
-    if psf_aperture is None:
-        raise ValueError(f"No matching aperture found in SpecPsfModel for slit={slit_name}")
+            if psf_aperture is None:
+                raise ValueError(f"No matching aperture found in PSF model for slit={slit_name}")
+        else:
+            # assume the data model is the matching slit
+            psf_aperture = psf_model
 
+    if return_data:
+        return psf_aperture.data
     return psf_aperture
 
 
@@ -213,7 +226,13 @@ def _profile_residual(
 
 
 def psf_profile(
-    input_model, trace, wl_array, psf_ref_name, optimize_shifts=True, model_nod_pair=True
+    input_model,
+    trace,
+    wl_array,
+    psf_ref_name,
+    optimize_shifts=True,
+    model_nod_pair=True,
+    use_trace_model=True,
 ):
     """
     Create a spatial profile from a PSF reference.
@@ -249,6 +268,10 @@ def psf_profile(
         If `True`, and if background subtraction has taken place, a negative
         PSF will be modeled at the mirrored spatial location of the positive
         trace.
+    use_trace_model : bool, optional
+        If `True` and a ``trace_model`` attribute is present in the data,
+        the trace model will be directly used as the PSF profile instead
+        of any reference file provided.
 
     Returns
     -------
@@ -263,11 +286,6 @@ def psf_profile(
         For PSF profiles, this is always set to the upper edge of the bounding box,
         since the full array may have non-zero weight.
     """
-    # Read in reference file
-    exp_type = input_model.meta.exposure.type
-    slit_name = getattr(input_model, "name", None)
-    psf_model = open_psf(psf_ref_name, slit_name)
-
     # Get the data cutout
     data_shape = input_model.data.shape[-2:]
     dispaxis = input_model.meta.wcsinfo.dispersion_direction
@@ -278,6 +296,11 @@ def psf_profile(
     y1 = int(np.ceil(bbox[1][1]))
     x0 = int(np.ceil(bbox[0][0]))
     x1 = int(np.ceil(bbox[0][1]))
+    if dispaxis == HORIZONTAL:
+        limits = (y0, y1)
+    else:
+        limits = (x0, x1)
+
     if input_model.data.ndim == 3:
         # use the first integration only
         cutout = input_model.data[0, y0:y1, x0:x1]
@@ -287,16 +310,53 @@ def psf_profile(
         cutout_var = input_model.var_rnoise[y0:y1, x0:x1]
     cutout_wl = wl_array[y0:y1, x0:x1]
 
+    # Read in reference file or trace model
+    if use_trace_model:
+        if getattr(input_model, "trace_model", None) is None:
+            raise ValueError("No trace model found in input")
+        log.info("Using input trace model as the profile")
+        psf_model = input_model.trace_model
+    else:
+        slit_name = getattr(input_model, "name", None)
+        psf_model = open_psf(psf_ref_name, slit_name)
+
+    # Check for trace model style psf
+    if not hasattr(psf_model, "wave"):
+        if psf_model.shape == data_shape:
+            # Ignore any negative data in the model
+            psf_model[psf_model < 0] = 0.0
+        else:
+            raise TypeError(
+                f"PSF file {psf_ref_name} could not be read as SpecPsfModel or "
+                f"interpreted as a trace model matching the data."
+            )
+        # Trace model PSF: matches input data shape and size
+        psf_data = psf_model[y0:y1, x0:x1]
+        psf_subpix = 1.0
+        psf_center_row = None
+        psf_center_col = None
+        wave_idx = None
+    else:
+        # Reference file PSF: 1D wavelengths, typically oversampled
+        psf_data = psf_model.data
+        psf_subpix = psf_model.subpix
+        psf_center_row = psf_model.center_row
+        psf_center_col = psf_model.center_col
+
+        # Get the effective index into the 1D PSF wavelengths from the data wavelengths
+        psf_wave = psf_model.wave
+        sort_idx = np.argsort(psf_wave)
+        valid_wave = np.isfinite(psf_wave[sort_idx])
+        wave_idx = np.interp(
+            cutout_wl,
+            psf_wave[sort_idx][valid_wave],
+            sort_idx[valid_wave],
+            left=np.nan,
+            right=np.nan,
+        )
+
     # Get the nominal center of the cutout
     middle_disp, middle_xdisp, middle_wl = middle_from_wcs(wcs, bbox, dispaxis)
-
-    # Get the effective index into the 1D PSF wavelengths from the data wavelengths
-    psf_wave = psf_model.wave
-    sort_idx = np.argsort(psf_wave)
-    valid_wave = np.isfinite(psf_wave[sort_idx])
-    wave_idx = np.interp(
-        cutout_wl, psf_wave[sort_idx][valid_wave], sort_idx[valid_wave], left=np.nan, right=np.nan
-    )
 
     if trace is None:
         # Don't try to model a negative pair if we don't have a trace to start
@@ -307,6 +367,7 @@ def psf_profile(
         # Set the location to the middle of the cross-dispersion
         # all the way across the array
         location = middle_xdisp
+        exp_type = input_model.meta.exposure.type
         if dispaxis == HORIZONTAL:
             trace = trace_from_wcs(
                 exp_type, data_shape, bbox, wcs, middle_disp, middle_xdisp, dispaxis
@@ -354,16 +415,26 @@ def psf_profile(
 
     # Scale the trace location to the subsampled psf and
     # add the wavelength and spatial shifts to the coordinates to map to
-    psf_subpix = psf_model.subpix
     psf_location = trace - bbox[0][0]
+    if dispaxis == HORIZONTAL and psf_center_row is not None:
+        psf_shift = psf_center_row - (psf_location * psf_subpix)
+    elif dispaxis == VERTICAL and psf_center_col is not None:
+        psf_shift = psf_center_col - (psf_location * psf_subpix)
+    else:
+        psf_shift = np.zeros_like(psf_location)
+
     if dispaxis == HORIZONTAL:
-        psf_shift = psf_model.center_row - (psf_location * psf_subpix)
-        xidx = wave_idx
+        if wave_idx is not None:
+            xidx = wave_idx
+        else:
+            xidx = _x
         yidx = _y * psf_subpix + psf_shift
     else:
-        psf_shift = psf_model.center_col - (psf_location * psf_subpix)
         xidx = _x * psf_subpix + psf_shift[:, None]
-        yidx = wave_idx
+        if wave_idx is not None:
+            yidx = wave_idx
+        else:
+            yidx = _y
 
     # If desired, add additional spatial shifts to the starting locations of
     # the primary trace (and negative nod pair trace if necessary)
@@ -373,14 +444,14 @@ def psf_profile(
             (extra_shift,) = optimize.minimize(
                 _profile_residual,
                 [0.0],
-                (cutout, cutout_var, xidx, yidx, psf_subpix, psf_model.data, dispaxis),
+                (cutout, cutout_var, xidx, yidx, psf_subpix, psf_data, dispaxis),
                 method="Nelder-Mead",
             ).x
         else:
             extra_shift, nod_offset = optimize.minimize(
                 _profile_residual,
                 [0.0, nod_offset],
-                (cutout, cutout_var, xidx, yidx, psf_subpix, psf_model.data, dispaxis),
+                (cutout, cutout_var, xidx, yidx, psf_subpix, psf_data, dispaxis),
                 method="Nelder-Mead",
             ).x
         location -= extra_shift
@@ -399,7 +470,7 @@ def psf_profile(
         xidx,
         yidx,
         psf_subpix,
-        psf_model.data,
+        psf_data,
         dispaxis,
         extra_shift=extra_shift,
         nod_offset=nod_offset,
@@ -415,8 +486,4 @@ def psf_profile(
         profile[output_y[valid], output_x[valid]] = sprofile[valid]
         profiles.append(profile)
 
-    if dispaxis == HORIZONTAL:
-        limits = (y0, y1)
-    else:
-        limits = (x0, x1)
     return profiles, *limits

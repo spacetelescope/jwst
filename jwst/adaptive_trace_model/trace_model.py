@@ -1285,7 +1285,7 @@ def _set_fit_kwargs(mode, detector, grating, xsize):
             # For LRS, start on the right and move to the left
             col_index = range(xsize - 1, -1, -1)
     else:
-        raise ValueError("Unknown detector")
+        raise ValueError(f"Unknown detector: {detector}")
 
     fit_kwargs = {
         "lrange": lrange,
@@ -1346,7 +1346,7 @@ def _set_oversample_kwargs(mode, detector):
         # Trimming ends is bad for MIRI, where dithers place point sources near the ends
         trim_ends = False
     else:
-        raise ValueError("Unknown detector")
+        raise ValueError(f"Unknown detector: {detector}")
 
     oversample_kwargs = {"pad": pad, "trim_ends": trim_ends, "require_ngood": require_ngood}
     return oversample_kwargs
@@ -1809,7 +1809,7 @@ def fit_and_oversample(
             region_map[np.isfinite(alpha_orig)] = 1
 
     else:
-        raise ValueError("Unknown detector")
+        raise ValueError(f"Unknown detector: {detector}")
 
     # For multiple integrations, fit the profile to the median image
     if nint > 1:

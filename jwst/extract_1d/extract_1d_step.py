@@ -32,6 +32,7 @@ class Extract1dStep(Step):
     position_offset = float(default=0)  # number of pixels to shift source trace in the cross-dispersion direction
     model_nod_pair = boolean(default=True)  # For optimal extraction, model a negative nod if possible
     optimize_psf_location = boolean(default=True)  # For optimal extraction, optimize source location
+    use_trace_model = boolean(default=False)  # For optimal extraction, use a trace model instead of a reference file
     smoothing_length = integer(default=None)  # background smoothing size
     bkg_fit = option("poly", "mean", "median", None, default=None)  # background fitting type
     bkg_order = integer(default=None, min=0)  # order of background polynomial fit
@@ -432,6 +433,7 @@ class Extract1dStep(Step):
                         self.position_offset,
                         self.model_nod_pair,
                         self.optimize_psf_location,
+                        self.use_trace_model,
                         self.save_profile,
                         self.save_scene_model,
                         self.save_residual_image,
