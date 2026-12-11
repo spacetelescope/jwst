@@ -1,0 +1,1 @@
+Implementation of optical path rules for NRC TS_IMAGE to prevent two simultaneous extraction locations.

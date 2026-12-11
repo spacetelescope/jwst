@@ -1271,6 +1271,24 @@ def item_getattr(item, attributes, association=None):
     return getattr_from_list(item, attributes, invalid_values=invalid_values)
 
 
+def get_detector(item):
+    """
+    Retrieve the detector from the given item.
+
+    Parameters
+    ----------
+    item : dict
+        Item to retrieve from.
+
+    Returns
+    -------
+    detector : str
+        Detector name.
+    """
+    _, detector = item_getattr(item, ["detector"])
+    return detector
+
+
 def nrsfss_valid_detector(item):
     """
     Check that a slit/grating/filter combo can appear on the detector.
