@@ -71,9 +71,8 @@ def setup_inputs():
         pixdq = np.zeros(shape=(nrows, ncols), dtype=np.uint32)
         read_noise = np.full((nrows, ncols), readnoise, dtype=np.float64)
         gdq = np.zeros(shape=(nints, ngroups, nrows, ncols), dtype=np.uint32)
-        int_times = np.zeros((nints,))
-
-        rampmodel = RampModel((nints, ngroups, nrows, ncols), int_times=int_times)
+        rampmodel = RampModel((nints, ngroups, nrows, ncols))
+        rampmodel.int_times = np.zeros(nints, dtype=rampmodel.get_dtype("int_times"))
 
         rampmodel.meta.filename = "mock_uncal.fits"
 

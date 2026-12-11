@@ -1,4 +1,5 @@
 import numpy as np
+from astropy.utils.diff import report_diff_values
 
 from jwst.guider_cds.tests.helpers import make_guider_image
 from jwst.pipeline import GuiderPipeline
@@ -20,9 +21,7 @@ def test_guider_pipeline(tmp_path):
     assert input_model.int_times is not None
     # allclose() doesn't play nicely with recarrays
     # but thankfully we are checking exact equality here anyway
-    assert np.array_equal(
-        cal_model.int_times.view(np.recarray), input_model.int_times.view(np.recarray)
-    )
+    assert report_diff_values(cal_model.int_times, input_model.int_times)
 
     input_model.close()
     input_model_copy.close()

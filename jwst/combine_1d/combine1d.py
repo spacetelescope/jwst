@@ -744,7 +744,7 @@ def _inputspectra_from_multispec(ms, exptime_key, input_spectra):
         source_dec = spec.source_dec
         dispersion_direction = spec.dispersion_direction
 
-        wavelength = spec.spec_table.field("wavelength")
+        wavelength = np.asarray(spec.spec_table["WAVELENGTH"])
         monotonic = check_monotonic(wavelength)
         if not monotonic:
             log.warning(
@@ -754,7 +754,7 @@ def _inputspectra_from_multispec(ms, exptime_key, input_spectra):
             )
             continue
 
-        flux = spec.spec_table.field("flux")
+        flux = np.asarray(spec.spec_table["FLUX"])
         if not np.any(np.isfinite(flux)):
             log.warning(
                 "Input spectrum %s order %s has no valid flux values; skipping.",
@@ -763,12 +763,12 @@ def _inputspectra_from_multispec(ms, exptime_key, input_spectra):
             )
             continue
 
-        flux_error = spec.spec_table.field("flux_error")
-        flux_unit = spec.spec_table.columns["flux"].unit
-        surf_bright = spec.spec_table.field("surf_bright")
-        sb_unit = spec.spec_table.columns["surf_bright"].unit
-        sb_error = spec.spec_table.field("sb_error")
-        dq = spec.spec_table.field("dq")
+        flux_error = np.asarray(spec.spec_table["FLUX_ERROR"])
+        flux_unit = spec.spec_table.columns["FLUX"].unit
+        surf_bright = np.asarray(spec.spec_table["SURF_BRIGHT"])
+        sb_unit = spec.spec_table.columns["SURF_BRIGHT"].unit
+        sb_error = np.asarray(spec.spec_table["SB_ERROR"])
+        dq = np.asarray(spec.spec_table["DQ"])
 
         right_ascension, declination = spec.meta.wcs(0.0)[:2]
 
@@ -830,8 +830,8 @@ def _inputspectra_from_tso(ms, exptime_key, input_spectra):
         source_dec = spec.source_dec
         dispersion_direction = spec.dispersion_direction
 
-        flux_unit = spec.spec_table.columns["flux"].unit
-        sb_unit = spec.spec_table.columns["surf_bright"].unit
+        flux_unit = spec.spec_table.columns["FLUX"].unit
+        sb_unit = spec.spec_table.columns["SURF_BRIGHT"].unit
 
         if getattr(spec.meta, "wcs", None) is not None:
             spec_ra, spec_dec = spec.meta.wcs(0.0)[:2]
@@ -839,13 +839,13 @@ def _inputspectra_from_tso(ms, exptime_key, input_spectra):
             spec_ra, spec_dec = np.nan, np.nan
 
         for spec_row in spec.spec_table:
-            n = spec_row["n_alongdisp"]
+            n = spec_row["N_ALONGDISP"]
             if n == 0:
                 continue
 
-            int_num = spec_row["int_num"]
+            int_num = spec_row["INT_NUM"]
 
-            wavelength = spec_row["wavelength"][:n]
+            wavelength = spec_row["WAVELENGTH"][:n]
             monotonic = check_monotonic(wavelength)
             if not monotonic:
                 log.warning(
@@ -855,7 +855,7 @@ def _inputspectra_from_tso(ms, exptime_key, input_spectra):
                 )
                 continue
 
-            flux = spec_row["flux"][:n]
+            flux = spec_row["FLUX"][:n]
             if not np.any(np.isfinite(flux)):
                 log.warning(
                     "Input spectrum %s order %s has no valid flux values; skipping.",
@@ -864,10 +864,10 @@ def _inputspectra_from_tso(ms, exptime_key, input_spectra):
                 )
                 continue
 
-            flux_error = spec_row["flux_error"][:n]
-            surf_bright = spec_row["surf_bright"][:n]
-            sb_error = spec_row["sb_error"][:n]
-            dq = spec_row["dq"][:n]
+            flux_error = spec_row["FLUX_ERROR"][:n]
+            surf_bright = spec_row["SURF_BRIGHT"][:n]
+            sb_error = spec_row["SB_ERROR"][:n]
+            dq = spec_row["DQ"][:n]
 
             weight = np.ones_like(wavelength)
             if not unit_weight:
@@ -927,17 +927,17 @@ def _inputspectra_from_wfss(ms, exptime_key, input_spectra_by_sid):
         name = spec.group_id
         spectral_order = spec.spectral_order
         dispersion_direction = spec.dispersion_direction
-        flux_unit = spec.spec_table.columns["flux"].unit
-        sb_unit = spec.spec_table.columns["surf_bright"].unit
+        flux_unit = spec.spec_table.columns["FLUX"].unit
+        sb_unit = spec.spec_table.columns["SURF_BRIGHT"].unit
 
         for row in spec.spec_table:
-            n = row["n_alongdisp"]
+            n = row["N_ALONGDISP"]
             if n == 0:
                 continue
 
-            source_id = row["source_id"]
+            source_id = row["SOURCE_ID"]
 
-            wavelength = row["wavelength"][:n]
+            wavelength = row["WAVELENGTH"][:n]
             monotonic = check_monotonic(wavelength)
             if not monotonic:
                 log.warning(
@@ -947,7 +947,7 @@ def _inputspectra_from_wfss(ms, exptime_key, input_spectra_by_sid):
                 )
                 continue
 
-            flux = row["flux"][:n]
+            flux = row["FLUX"][:n]
             if not np.any(np.isfinite(flux)):
                 log.warning(
                     "Input spectrum %s order %s from group_id %s has "
@@ -958,18 +958,18 @@ def _inputspectra_from_wfss(ms, exptime_key, input_spectra_by_sid):
                 )
                 continue
 
-            source_type = row["source_type"]
-            source_ra = row["source_ra"]
-            source_dec = row["source_dec"]
+            source_type = row["SOURCE_TYPE"]
+            source_ra = row["SOURCE_RA"]
+            source_dec = row["SOURCE_DEC"]
 
-            flux_error = row["flux_error"][:n]
-            surf_bright = row["surf_bright"][:n]
-            sb_error = row["sb_error"][:n]
-            dq = row["dq"][:n]
-            contam = row["contam"][:n]
-            contamcorr_flux = row["contamcorr_flux"][:n]
-            contamsb = row["contamsb"][:n]
-            contamcorr_surf_bright = row["contamcorr_surf_bright"][:n]
+            flux_error = row["FLUX_ERROR"][:n]
+            surf_bright = row["SURF_BRIGHT"][:n]
+            sb_error = row["SB_ERROR"][:n]
+            dq = row["DQ"][:n]
+            contam = row["CONTAM"][:n]
+            contamcorr_flux = row["CONTAMCORR_FLUX"][:n]
+            contamsb = row["CONTAMSB"][:n]
+            contamcorr_surf_bright = row["CONTAMCORR_SURF_BRIGHT"][:n]
 
             weight = np.ones_like(wavelength)
             if not unit_weight:
@@ -1236,17 +1236,17 @@ def _combine_wfss(input_model, input_spectra, sigma_clip):  # numpydoc ignore=RT
             data[k]["SOURCE_DEC"] = dd[16]
 
         output_order = dm.WFSSCombinedSpecModel(spec_table=data)
-        output_order.spec_table.columns["wavelength"].unit = "um"
-        output_order.spec_table.columns["flux"].unit = flux_unit
-        output_order.spec_table.columns["contam"].unit = flux_unit
-        output_order.spec_table.columns["contamcorr_flux"].unit = flux_unit
-        output_order.spec_table.columns["error"].unit = flux_unit
-        output_order.spec_table.columns["surf_bright"].unit = sb_unit
-        output_order.spec_table.columns["contamsb"].unit = sb_unit
-        output_order.spec_table.columns["contamcorr_surf_bright"].unit = sb_unit
-        output_order.spec_table.columns["sb_error"].unit = sb_unit
-        output_order.spec_table.columns["source_ra"].unit = "deg"
-        output_order.spec_table.columns["source_dec"].unit = "deg"
+        output_order.spec_table.columns["WAVELENGTH"].unit = "um"
+        output_order.spec_table.columns["FLUX"].unit = flux_unit
+        output_order.spec_table.columns["CONTAM"].unit = flux_unit
+        output_order.spec_table.columns["CONTAMCORR_FLUX"].unit = flux_unit
+        output_order.spec_table.columns["ERROR"].unit = flux_unit
+        output_order.spec_table.columns["SURF_BRIGHT"].unit = sb_unit
+        output_order.spec_table.columns["CONTAMSB"].unit = sb_unit
+        output_order.spec_table.columns["CONTAMCORR_SURF_BRIGHT"].unit = sb_unit
+        output_order.spec_table.columns["SB_ERROR"].unit = sb_unit
+        output_order.spec_table.columns["SOURCE_RA"].unit = "deg"
+        output_order.spec_table.columns["SOURCE_DEC"].unit = "deg"
 
         # Attributes that we want to copy unmodified from input to output spectra
         output_order.spectral_order = order
@@ -1306,11 +1306,11 @@ def _combine_one(input_model, input_spectra, sigma_clip):  # numpydoc ignore=RT0
             )
         )
 
-        output_order.spec_table.columns["wavelength"].unit = "um"
-        output_order.spec_table.columns["flux"].unit = inspec0.flux_unit
-        output_order.spec_table.columns["error"].unit = inspec0.flux_unit
-        output_order.spec_table.columns["surf_bright"].unit = inspec0.sb_unit
-        output_order.spec_table.columns["sb_error"].unit = inspec0.sb_unit
+        output_order.spec_table.columns["WAVELENGTH"].unit = "um"
+        output_order.spec_table.columns["FLUX"].unit = inspec0.flux_unit
+        output_order.spec_table.columns["ERROR"].unit = inspec0.flux_unit
+        output_order.spec_table.columns["SURF_BRIGHT"].unit = inspec0.sb_unit
+        output_order.spec_table.columns["SB_ERROR"].unit = inspec0.sb_unit
         output_order.spectral_order = order
 
         # attributes that we want to copy unmodified from input to output spectra
