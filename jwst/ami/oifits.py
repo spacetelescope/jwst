@@ -475,102 +475,102 @@ class RawOifits:
         oim.meta.guidestar.fgs_vparity = instrument_data.vparity
 
         # oi_array extension data
-        oim.array["TEL_NAME"] = tel_name
-        oim.array["STA_NAME"] = sta_name
-        oim.array["STA_INDEX"] = sta_index
-        oim.array["DIAMETER"] = diameter
-        oim.array["STAXYZ"] = staxyz
-        oim.array["FOV"] = fov
-        oim.array["FOVTYPE"] = fovtype
-        oim.array["CTRS_EQT"] = instrument_data.ctrs_eqt
-        oim.array["PISTONS"] = self.pist
-        oim.array["PIST_ERR"] = self.e_pist
+        oim.array["TEL_NAME"][:] = tel_name
+        oim.array["STA_NAME"][:] = sta_name
+        oim.array["STA_INDEX"][:] = sta_index
+        oim.array["DIAMETER"][:] = diameter
+        oim.array["STAXYZ"][:] = staxyz
+        oim.array["FOV"][:] = fov
+        oim.array["FOVTYPE"][:] = fovtype
+        oim.array["CTRS_EQT"][:] = instrument_data.ctrs_eqt
+        oim.array["PISTONS"][:] = self.pist
+        oim.array["PIST_ERR"][:] = self.e_pist
 
         # oi_target extension data
-        oim.target["TARGET_ID"] = [1]
-        oim.target["TARGET"] = instrument_data.objname
-        oim.target["RAEP0"] = instrument_data.ra
-        oim.target["DECEP0"] = instrument_data.dec
-        oim.target["EQUINOX"] = [2000]
-        oim.target["RA_ERR"] = instrument_data.ra_uncertainty
-        oim.target["DEC_ERR"] = instrument_data.dec_uncertainty
-        oim.target["SYSVEL"] = [0]
-        oim.target["VELTYP"] = ["UNKNOWN"]
-        oim.target["VELDEF"] = ["OPTICAL"]
-        oim.target["PMRA"] = instrument_data.pmra
-        oim.target["PMDEC"] = instrument_data.pmdec
-        oim.target["PMRA_ERR"] = [0]
-        oim.target["PMDEC_ERR"] = [0]
-        oim.target["PARALLAX"] = [0]
-        oim.target["PARA_ERR"] = [0]
-        oim.target["SPECTYP"] = ["UNKNOWN"]
+        oim.target["TARGET_ID"][:] = [1]
+        oim.target["TARGET"][:] = instrument_data.objname
+        oim.target["RAEP0"][:] = instrument_data.ra
+        oim.target["DECEP0"][:] = instrument_data.dec
+        oim.target["EQUINOX"][:] = [2000]
+        oim.target["RA_ERR"][:] = instrument_data.ra_uncertainty
+        oim.target["DEC_ERR"][:] = instrument_data.dec_uncertainty
+        oim.target["SYSVEL"][:] = [0]
+        oim.target["VELTYP"][:] = ["UNKNOWN"]
+        oim.target["VELDEF"][:] = ["OPTICAL"]
+        oim.target["PMRA"][:] = instrument_data.pmra
+        oim.target["PMDEC"][:] = instrument_data.pmdec
+        oim.target["PMRA_ERR"][:] = [0]
+        oim.target["PMDEC_ERR"][:] = [0]
+        oim.target["PARALLAX"][:] = [0]
+        oim.target["PARA_ERR"][:] = [0]
+        oim.target["SPECTYP"][:] = ["UNKNOWN"]
 
         # oi_vis extension data
-        oim.vis["TARGET_ID"] = 1
-        oim.vis["TIME"] = 0
-        oim.vis["MJD"] = observation_date.mjd
-        oim.vis["INT_TIME"] = instrument_data.itime
-        oim.vis["VISAMP"] = self.visamp
-        oim.vis["VISAMPERR"] = self.e_visamp
-        oim.vis["VISPHI"] = self.visphi
-        oim.vis["VISPHIERR"] = self.e_visphi
+        oim.vis["TARGET_ID"][:] = 1
+        oim.vis["TIME"][:] = 0
+        oim.vis["MJD"][:] = observation_date.mjd
+        oim.vis["INT_TIME"][:] = instrument_data.itime
+        oim.vis["VISAMP"][:] = self.visamp
+        oim.vis["VISAMPERR"][:] = self.e_visamp
+        oim.vis["VISPHI"][:] = self.visphi
+        oim.vis["VISPHIERR"][:] = self.e_visphi
         # for all u-v coords: index 0 and 1 reversed to get the good coverage (same fft)
-        oim.vis["UCOORD"] = self.bls[:, 1]
-        oim.vis["VCOORD"] = self.bls[:, 0]
-        oim.vis["STA_INDEX"] = self._format_staindex(self.bholes)
-        oim.vis["FLAG"] = flag_vis
+        oim.vis["UCOORD"][:] = self.bls[:, 1]
+        oim.vis["VCOORD"][:] = self.bls[:, 0]
+        oim.vis["STA_INDEX"][:] = self._format_staindex(self.bholes)
+        oim.vis["FLAG"][:] = flag_vis
 
         # oi_vis2 extension data
-        oim.vis2["TARGET_ID"] = 1
-        oim.vis2["TIME"] = 0
-        oim.vis2["MJD"] = observation_date.mjd
-        oim.vis2["INT_TIME"] = instrument_data.itime
-        oim.vis2["VIS2DATA"] = self.vis2
-        oim.vis2["VIS2ERR"] = self.e_vis2
-        oim.vis2["UCOORD"] = self.bls[:, 1]
-        oim.vis2["VCOORD"] = self.bls[:, 0]
-        oim.vis2["STA_INDEX"] = self._format_staindex(self.bholes)
-        oim.vis2["FLAG"] = flag_vis
+        oim.vis2["TARGET_ID"][:] = 1
+        oim.vis2["TIME"][:] = 0
+        oim.vis2["MJD"][:] = observation_date.mjd
+        oim.vis2["INT_TIME"][:] = instrument_data.itime
+        oim.vis2["VIS2DATA"][:] = self.vis2
+        oim.vis2["VIS2ERR"][:] = self.e_vis2
+        oim.vis2["UCOORD"][:] = self.bls[:, 1]
+        oim.vis2["VCOORD"][:] = self.bls[:, 0]
+        oim.vis2["STA_INDEX"][:] = self._format_staindex(self.bholes)
+        oim.vis2["FLAG"][:] = flag_vis
 
         # oi_t3 extension data
-        oim.t3["TARGET_ID"] = 1
-        oim.t3["TIME"] = 0
-        oim.t3["MJD"] = observation_date.mjd
-        oim.t3["INT_TIME"] = instrument_data.itime
-        oim.t3["T3AMP"] = self.t3amp
-        oim.t3["T3AMPERR"] = self.e_t3amp
-        oim.t3["T3PHI"] = self.closure_phases
-        oim.t3["T3PHIERR"] = self.e_cp
-        oim.t3["U1COORD"] = self.tuv[:, 0, 1]
-        oim.t3["V1COORD"] = self.tuv[:, 0, 0]
-        oim.t3["U2COORD"] = self.tuv[:, 1, 1]
-        oim.t3["V2COORD"] = self.tuv[:, 1, 0]
-        oim.t3["STA_INDEX"] = self._format_staindex(self.tholes)
-        oim.t3["FLAG"] = flag_t3
+        oim.t3["TARGET_ID"][:] = 1
+        oim.t3["TIME"][:] = 0
+        oim.t3["MJD"][:] = observation_date.mjd
+        oim.t3["INT_TIME"][:] = instrument_data.itime
+        oim.t3["T3AMP"][:] = self.t3amp
+        oim.t3["T3AMPERR"][:] = self.e_t3amp
+        oim.t3["T3PHI"][:] = self.closure_phases
+        oim.t3["T3PHIERR"][:] = self.e_cp
+        oim.t3["U1COORD"][:] = self.tuv[:, 0, 1]
+        oim.t3["V1COORD"][:] = self.tuv[:, 0, 0]
+        oim.t3["U2COORD"][:] = self.tuv[:, 1, 1]
+        oim.t3["V2COORD"][:] = self.tuv[:, 1, 0]
+        oim.t3["STA_INDEX"][:] = self._format_staindex(self.tholes)
+        oim.t3["FLAG"][:] = flag_t3
 
         # oi_q4 extension data
-        oim.q4["TARGET_ID"] = 1
-        oim.q4["TIME"] = 0
-        oim.q4["MJD"] = observation_date.mjd
-        oim.q4["INT_TIME"] = instrument_data.itime
-        oim.q4["Q4AMP"] = self.camp
-        oim.q4["Q4AMPERR"] = self.e_camp
-        oim.q4["Q4PHI"] = self.q4phi
-        oim.q4["Q4PHIERR"] = self.e_q4phi
-        oim.q4["U1COORD"] = self.quads[:, 0, 1]
-        oim.q4["V1COORD"] = self.quads[:, 0, 0]
-        oim.q4["U2COORD"] = self.quads[:, 1, 1]
-        oim.q4["V2COORD"] = self.quads[:, 1, 0]
-        oim.q4["U3COORD"] = self.quads[:, 2, 1]
-        oim.q4["V3COORD"] = self.quads[:, 2, 0]
-        oim.q4["U4COORD"] = -(self.quads[:, 1, 0] + self.quads[:, 2, 0])  # -(v2coord + v3coord)
-        oim.q4["V4COORD"] = -(self.quads[:, 1, 1] + self.quads[:, 2, 1])  # -(u2coord + u3coord)
-        oim.q4["STA_INDEX"] = self._format_staindex(self.qholes)
-        oim.q4["FLAG"] = flag_q4
+        oim.q4["TARGET_ID"][:] = 1
+        oim.q4["TIME"][:] = 0
+        oim.q4["MJD"][:] = observation_date.mjd
+        oim.q4["INT_TIME"][:] = instrument_data.itime
+        oim.q4["Q4AMP"][:] = self.camp
+        oim.q4["Q4AMPERR"][:] = self.e_camp
+        oim.q4["Q4PHI"][:] = self.q4phi
+        oim.q4["Q4PHIERR"][:] = self.e_q4phi
+        oim.q4["U1COORD"][:] = self.quads[:, 0, 1]
+        oim.q4["V1COORD"][:] = self.quads[:, 0, 0]
+        oim.q4["U2COORD"][:] = self.quads[:, 1, 1]
+        oim.q4["V2COORD"][:] = self.quads[:, 1, 0]
+        oim.q4["U3COORD"][:] = self.quads[:, 2, 1]
+        oim.q4["V3COORD"][:] = self.quads[:, 2, 0]
+        oim.q4["U4COORD"][:] = -(self.quads[:, 1, 0] + self.quads[:, 2, 0])  # -(v2coord + v3coord)
+        oim.q4["V4COORD"][:] = -(self.quads[:, 1, 1] + self.quads[:, 2, 1])  # -(u2coord + u3coord)
+        oim.q4["STA_INDEX"][:] = self._format_staindex(self.qholes)
+        oim.q4["FLAG"][:] = flag_q4
 
         # oi_wavelength extension data
-        oim.wavelength["EFF_WAVE"] = wl
-        oim.wavelength["EFF_BAND"] = e_wl
+        oim.wavelength["EFF_WAVE"][:] = wl
+        oim.wavelength["EFF_BAND"][:] = e_wl
 
         return oim
 
@@ -897,27 +897,27 @@ class CalibOifits:
         # update OI array, which is currently all zeros, with input oi array
         # and updated piston columns
         self.update_dtype()
-        self.calib_oimodel.array["TEL_NAME"] = self.targoimodel.array["TEL_NAME"]
-        self.calib_oimodel.array["STA_NAME"] = self.targoimodel.array["STA_NAME"]
-        self.calib_oimodel.array["STA_INDEX"] = self.targoimodel.array["STA_INDEX"]
-        self.calib_oimodel.array["DIAMETER"] = self.targoimodel.array["DIAMETER"]
-        self.calib_oimodel.array["STAXYZ"] = self.targoimodel.array["STAXYZ"]
-        self.calib_oimodel.array["FOV"] = self.targoimodel.array["FOV"]
-        self.calib_oimodel.array["FOVTYPE"] = self.targoimodel.array["FOVTYPE"]
-        self.calib_oimodel.array["CTRS_EQT"] = self.targoimodel.array["CTRS_EQT"]
-        self.calib_oimodel.array["PISTON_T"] = pistons_t
-        self.calib_oimodel.array["PISTON_C"] = pistons_c
-        self.calib_oimodel.array["PIST_ERR"] = pisterr_out
+        self.calib_oimodel.array["TEL_NAME"][:] = self.targoimodel.array["TEL_NAME"]
+        self.calib_oimodel.array["STA_NAME"][:] = self.targoimodel.array["STA_NAME"]
+        self.calib_oimodel.array["STA_INDEX"][:] = self.targoimodel.array["STA_INDEX"]
+        self.calib_oimodel.array["DIAMETER"][:] = self.targoimodel.array["DIAMETER"]
+        self.calib_oimodel.array["STAXYZ"][:] = self.targoimodel.array["STAXYZ"]
+        self.calib_oimodel.array["FOV"][:] = self.targoimodel.array["FOV"]
+        self.calib_oimodel.array["FOVTYPE"][:] = self.targoimodel.array["FOVTYPE"]
+        self.calib_oimodel.array["CTRS_EQT"][:] = self.targoimodel.array["CTRS_EQT"]
+        self.calib_oimodel.array["PISTON_T"][:] = pistons_t
+        self.calib_oimodel.array["PISTON_C"][:] = pistons_c
+        self.calib_oimodel.array["PIST_ERR"][:] = pisterr_out
 
         # update calibrated oimodel arrays with calibrated observables
-        self.calib_oimodel.t3["T3PHI"] = cp_out
-        self.calib_oimodel.t3["T3PHIERR"] = cperr_out
-        self.calib_oimodel.vis2["VIS2DATA"] = sqv_out
-        self.calib_oimodel.vis2["VIS2ERR"] = sqverr_out
-        self.calib_oimodel.vis["VISAMP"] = va_out
-        self.calib_oimodel.vis["VISAMPERR"] = vaerr_out
-        self.calib_oimodel.q4["Q4AMP"] = ca_out
-        self.calib_oimodel.q4["Q4AMPERR"] = caerr_out
+        self.calib_oimodel.t3["T3PHI"][:] = cp_out
+        self.calib_oimodel.t3["T3PHIERR"][:] = cperr_out
+        self.calib_oimodel.vis2["VIS2DATA"][:] = sqv_out
+        self.calib_oimodel.vis2["VIS2ERR"][:] = sqverr_out
+        self.calib_oimodel.vis["VISAMP"][:] = va_out
+        self.calib_oimodel.vis["VISAMPERR"][:] = vaerr_out
+        self.calib_oimodel.q4["Q4AMP"][:] = ca_out
+        self.calib_oimodel.q4["Q4AMPERR"][:] = caerr_out
 
         # add calibrated header keywords
         calname = self.caloimodel.meta.target.proposer_name  # name of calibrator star

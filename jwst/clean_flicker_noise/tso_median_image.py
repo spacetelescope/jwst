@@ -101,7 +101,7 @@ def _soss_box_extract(rateints, soss_refmodel=None):
 
     # Populate the midtime array with unique placeholder values to
     # make sure every integration appears in the whitelight table, later
-    tso_spec.spec_table["MJD-AVG"] = np.arange(nints)
+    tso_spec.spec_table["MJD-AVG"][:] = np.arange(nints)
 
     multi_spec = datamodels.TSOMultiSpecModel()
     multi_spec.update(rateints)

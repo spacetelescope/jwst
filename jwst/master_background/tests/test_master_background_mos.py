@@ -192,16 +192,16 @@ def test_create_background_from_multispec(nirspec_msa_extracted2d):
 
     # Check that with sigma_clip=None, the outlier is retained
     master_background = nirspec_utils.create_background_from_multispec(specs_model, sigma_clip=None)
-    assert np.any(master_background.spec[0].spec_table["surf_bright"] > 1)
+    assert np.any(master_background.spec[0].spec_table["SURF_BRIGHT"] > 1)
 
     # Confirm that using a median_filter will filter out the outlier
     master_background = nirspec_utils.create_background_from_multispec(specs_model, median_kernel=4)
-    assert np.allclose(master_background.spec[0].spec_table["surf_bright"], 1)
+    assert np.allclose(master_background.spec[0].spec_table["SURF_BRIGHT"], 1)
 
     # Confirm that using a sigma clipping when combining background spectra
     # removes the outlier
     master_background = nirspec_utils.create_background_from_multispec(specs_model, sigma_clip=3)
-    assert np.allclose(master_background.spec[0].spec_table["surf_bright"], 1)
+    assert np.allclose(master_background.spec[0].spec_table["SURF_BRIGHT"], 1)
 
     model.close()
     specs_model.close()
