@@ -469,16 +469,17 @@ def test_copy_background_to_surf_bright():
     background = rng.random(100) * 0.01 + 1
     berror = rng.random(100) * 0.01
     data = create_background(wavelength, surf_bright)
-    data.spec[0].spec_table["sb_error"] = sb_error
-    data.spec[0].spec_table["background"] = background
-    data.spec[0].spec_table["bkgd_error"] = berror
+    data.spec[0].spec_table["SB_ERROR"][:] = sb_error
+    data.spec[0].spec_table["BACKGROUND"][:] = background
+    data.spec[0].spec_table["BKGD_ERROR"][:] = berror
 
     newdata = data.copy()
     copy_background_to_surf_bright(newdata)
 
-    assert (newdata.spec[0].spec_table["surf_bright"] == background).all()
-    assert (newdata.spec[0].spec_table["sb_error"] == berror).all()
-    assert (newdata.spec[0].spec_table["background"] == 0).all()
+    assert (newdata.spec[0].spec_table["SURF_BRIGHT"] == background).all()
+    assert (newdata.spec[0].spec_table["SB_ERROR"] == berror).all()
+    assert (newdata.spec[0].spec_table["BACKGROUND"] == 0).all()
+    assert (newdata.spec[0].spec_table["BKGD_ERROR"] == 0).all()
 
 
 def test_split_container(tmp_path):

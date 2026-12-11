@@ -61,7 +61,7 @@ def find_correction(model, pfpc_table, ignore_keys=None, require_one=True, check
     # from fields present in the PFPC table
     fields_to_match = {}
     ref_file_fields = {}
-    for col_name in pfpc_table.columns.names:
+    for col_name in pfpc_table.colnames:
         name = col_name.lower()
         if name in pfpc_ignore:
             # Skip any keywords specifically ignored

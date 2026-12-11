@@ -55,8 +55,8 @@ def expand_to_2d(input_data, m_bkg_spec, allow_mos=False):
             spec_table = bkg.spec[0].spec_table
         else:  # CombinedSpecModel
             spec_table = bkg.spec_table
-        tab_wavelength = spec_table["wavelength"].copy()
-        tab_background = spec_table["surf_bright"]
+        tab_wavelength = spec_table["WAVELENGTH"].copy()
+        tab_background = spec_table["SURF_BRIGHT"]
 
     # We're going to use np.interp, so tab_wavelength must be strictly
     # increasing.

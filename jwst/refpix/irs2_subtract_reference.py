@@ -154,9 +154,9 @@ def correct_model(
     # If the IRS2 reference file includes data quality info, use that to
     # set bad reference pixel values to zero.
     if hasattr(irs2_model, "dq_table") and len(irs2_model.dq_table) > 0:
-        output = irs2_model.dq_table.field("output")
-        odd_even = irs2_model.dq_table.field("odd_even")
-        mask = irs2_model.dq_table.field("mask")
+        output = irs2_model.dq_table.field("OUTPUT")
+        odd_even = irs2_model.dq_table.field("ODD_EVEN")
+        mask = irs2_model.dq_table.field("MASK")
 
         # Set interleaved reference pixel values to zero if they are flagged
         # as bad in the DQ extension of the CRDS reference file and not yet handled

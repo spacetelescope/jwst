@@ -970,7 +970,7 @@ def mock_table(tmp_path_factory):
         spec.spec_table = np.zeros((100,), dtype=datamodels.SpecModel().get_dtype("spec_table"))
         spec.spec_table["WAVELENGTH"] = np.arange(100) * 0.1
         spec.spec_table["FLUX"] = np.ones(100)
-        spec.spec_table["DQ"] = np.ones(100, dtype=int)
+        spec.spec_table["DQ"][:] = 1
         spec.save(truth)
 
         # Change data in a couple of places and save
@@ -1003,13 +1003,13 @@ def mock_table(tmp_path_factory):
         spec.spec_table = np.zeros((105,), dtype=datamodels.SpecModel().get_dtype("spec_table"))
         spec.spec_table["WAVELENGTH"] = np.arange(105) * 0.1
         spec.spec_table["FLUX"] = np.ones(105)
-        spec.spec_table["DQ"] = np.ones(105, dtype=int)
+        spec.spec_table["DQ"][:] = 1
         spec.save(diff_column)
         # return to truth
         spec.spec_table = np.zeros((100,), dtype=datamodels.SpecModel().get_dtype("spec_table"))
         spec.spec_table["WAVELENGTH"] = np.arange(100) * 0.1
         spec.spec_table["FLUX"] = np.ones(100)
-        spec.spec_table["DQ"] = np.ones(100, dtype=int)
+        spec.spec_table["DQ"][:] = 1
 
         # Add a keyword and save
         spec.meta.cal_step.flat_field = "SKIPPED"

@@ -89,7 +89,7 @@ class SpectralLeakStep(Step):
             elif "1" in channel and "MULTIPLE" in band:
                 # read in the wavelength array and see
                 # if it covers ch1b_wave
-                wave = x1d.spec[0].spec_table.WAVELENGTH
+                wave = x1d.spec[0].spec_table["WAVELENGTH"]
                 if np.min(wave) < ch1b_wave and np.max(wave) > ch1b_wave:
                     log.info("Found CH 1B in the input data")
                     ch1b = x1d
@@ -101,7 +101,7 @@ class SpectralLeakStep(Step):
             elif "3" in channel and "MULTIPLE" in band:
                 # read in the wavelength array and see
                 # if it covers ch3a_wave
-                wave = x1d.spec[0].spec_table.WAVELENGTH
+                wave = x1d.spec[0].spec_table["WAVELENGTH"]
                 if np.min(wave) < ch3a_wave and np.max(wave) > ch3a_wave:
                     log.info("Found CH 3A in the input data")
                     ch3a = x1d
@@ -111,9 +111,9 @@ class SpectralLeakStep(Step):
         # update output_model and return
         if ch1b is not None and ch3a is not None:
             corrected_3a, corrected_3a_rf = spectral_leak.do_correction(sp_leak_ref, ch1b, ch3a)
-            output_model[ich3a].spec[0].spec_table.FLUX = corrected_3a
+            output_model[ich3a].spec[0].spec_table["FLUX"] = corrected_3a
             if corrected_3a_rf is not None:
-                output_model[ich3a].spec[0].spec_table.RF_FLUX = corrected_3a_rf
+                output_model[ich3a].spec[0].spec_table["RF_FLUX"] = corrected_3a_rf
             output_model[ich3a].meta.cal_step.spectral_leak = "COMPLETE"
             return output_model
         else:
