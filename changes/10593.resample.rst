@@ -1,1 +1,0 @@
-Store mosaic members' WCS tweakreg solutions in the output ImageModel tweak_table.
