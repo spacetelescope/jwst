@@ -15,6 +15,7 @@ from stdatamodels.jwst.transforms.models import (
 from jwst.assign_wcs.util import get_bounding_box_extents
 from jwst.lib.catalog_utils import read_source_catalog
 from jwst.wfss_contam.observations import Observation
+from jwst.wfss_contam.pom import pre_reject_outside_pom
 from jwst.wfss_contam.sens1d import get_photom_data
 from jwst.wfss_contam.wavefit import (
     SpectralFitError,
@@ -598,6 +599,7 @@ def contam_corr(
     input_model,
     waverange,
     photom,
+    foremodel,
     max_cores,
     orders=None,
     magnitude_limit=None,
@@ -624,6 +626,8 @@ def contam_corr(
              `~stdatamodels.jwst.datamodels.NisWfssPhotomModel`, \
              or `~stdatamodels.jwst.datamodels.MirWfssPhotomModel`
         Photom (flux cal) reference file model
+    foremodel : `~stdatamodels.jwst.datamodels.WFSSForeModel`
+        Fore-optics model.
     max_cores : str or int
         Number of cores to use for multiprocessing. If set to 'none'
         (the default), then no multiprocessing will be done. The other
@@ -797,9 +801,14 @@ def contam_corr(
         else:
             good_ids = source_catalog["label"].tolist()
 
-        # further constrain by checking against grism-frame detector extent
+        # further constrain by checking against POM as well as grism-frame detector extent
         source_catalog.add_index("label")
         sourcecat = source_catalog.loc[good_ids]
+        is_on_pom = pre_reject_outside_pom(
+            sourcecat, foremodel, grism_wcs.get_transform("world", "detector")
+        )
+        good_ids = np.array(good_ids)[is_on_pom]
+        sourcecat = sourcecat[is_on_pom]
         is_in_bounds = _reject_off_detector_bounds(
             sourcecat,
             grism_wcs.get_transform("world", "grism_detector"),
@@ -809,7 +818,7 @@ def contam_corr(
             input_model.meta.subarray.xsize,
             input_model.meta.subarray.ysize,
         )
-        selected_ids = np.array(good_ids)[is_in_bounds]
+        selected_ids = good_ids[is_in_bounds]
         log.info(
             f"Number of selected IDs for order {order} after checking bounding box against "
             f"detector bounds: {len(selected_ids)}"

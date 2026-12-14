@@ -296,3 +296,22 @@ def wavelengthrange_ref_model():
     wr.order = np.array([1])
     wr.get_wfss_wavelength_range = lambda _filter_name, orders: {orders[0]: (1.0, 3.0)}
     return wr
+
+
+@pytest.fixture(scope="module")
+def foreoptics_ref_model():
+    """
+    Mock fore-optics reference model.
+
+    Yields
+    ------
+    `~stdatamodels.jwst.datamodels.WFSSForeModel`
+        Fore-optics reference model.
+    """
+    pom = dm.WFSSForeModel()
+    pom.meta.xstart = 300
+    pom.meta.ystart = 300
+    pom.mask = np.zeros((3000, 3000))
+    pom.mask[150:-150, 150:-150] = 1
+    yield pom
+    pom.close()

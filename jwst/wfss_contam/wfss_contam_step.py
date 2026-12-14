@@ -33,7 +33,7 @@ class WfssContamStep(Step):
         pdt_wl_oversample = float(default=None)  # Oversampling factor for the trace lookup table's wavelength grid; None matches the grid specified by wl_oversample
     """  # noqa: E501
 
-    reference_file_types = ["photom", "wavelengthrange"]
+    reference_file_types = ["photom", "wavelengthrange", "foreoptics"]
 
     def process(self, input_data):
         """
@@ -70,17 +70,23 @@ class WfssContamStep(Step):
         photom_ref = self.get_reference_file(output_model, "photom")
         log.info(f"Using PHOTOM reference file {photom_ref}")
 
+        # Get the fore-optics reference file
+        foremodel_ref = self.get_reference_file(output_model, "foreoptics")
+        log.info(f"Using FOREOPTICS reference file {foremodel_ref}")
+
         # Get requested orders
         orders = [int(o) for o in self.orders] if self.orders else None
 
         with (
             datamodels.WavelengthrangeModel(waverange_ref) as waverange_model,
             datamodels.open(photom_ref) as photom_model,
+            datamodels.WFSSForeModel(foremodel_ref) as foreoptics_model,
         ):
             result, simul = wfss_contam.contam_corr(
                 output_model,
                 waverange_model,
                 photom_model,
+                foreoptics_model,
                 self.maximum_cores,
                 orders=orders,
                 magnitude_limit=self.magnitude_limit,
