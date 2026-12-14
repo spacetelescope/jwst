@@ -61,7 +61,8 @@ Here we describe the steps used to perform the contamination correction:
       and are order-dependent.
    d. The direct image pixel locations and wavelengths for each source are transformed
       into dispersed pixel locations within the grism image using the WCS transforms
-      of the input grism image.
+      of the input grism image. If ``--save_pdt`` is True, a tabulated product of the
+      results at this stage is created and saved.
    e. The flux of each direct image pixel belonging to each source is
       "dispersed" into the list of grism image pixel locations, thus creating a
       simulated spectrum.
@@ -97,6 +98,72 @@ The step does not modify the SCI extension (``.data`` attribute) of the input da
 If the step argument ``--save_simulated_image`` is set to `True` (the default), the full-frame image
 containing a simulation of the entire field (the result of step 1 above) is saved to
 a file with the extension ``_simul.fits``. See :ref:`wfss_contam_step_args`.
+
+Pixel Dispersion Tables (PDTs)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+If the step argument ``--save_pdt`` is set to `True`, a folder containing pixel dispersion tables (PDTs)
+for each source will be saved.
+
+In short, the PDT stores the solution to the dispersion computation for each input direct-image pixel
+and wavelength. That is, for each input direct-image pixel and each wavelength, the PDT contains
+the corresponding dispersed pixel coordinates and the fractional area contribution of each dispersed pixel.
+These can be large on-disk, especially for NIRCam where the spectral resolution is R~1500: the total file size
+for all dispersed sources for test dataset ``jw04043001001_02101_00001_nrcblong``, which is a fairly dense
+field but not an outlier, takes up ~35 GB on disk.  Nevertheless, saving the PDT can be useful to speed up
+runtime when either experimenting with multiple different flux models (requiring re-running the step
+several times) or when implementing a custom or outside-pipeline flux modeling workflow.  The default
+behavior of the step is not to save the PDT, but to look for a PDT if it exists, and if found,
+use it to avoid recomputing the PDT from scratch.  To force recomputing the PDT
+(for example, if the direct image, segmentation map, or wavelength sampling has been modified),
+the parameter ``--force_recompute_pdt`` should be set to ``True``.
+
+By default, the PDT folder is named with the same stem as the input rate file and the
+suffix ``_pdt``, e.g., ``jw04043001001_02101_00001_nrcblong_pdt/``. The parameter ``--pdt_directory`` can
+be used to specify a different directory. This folder will contain one subdirectory per spectral order
+modeled, with each subdirectory containing the PDTs for the sources in that order as ASDF files,
+as well as a ``manifest.json`` file.  If ``--pdt_directory`` is specified, it will ignore ``--output_dir``.
+If ``--pdt_directory`` is left unspecified, the PDT will be saved at the default directory name
+within the output directory, i.e. ``<output_dir>/<input root>_pdt``.
+
+The ``manifest.json`` file is mainly used to figure out what PDTs to load for each source and direct-image
+pixels. It has the following structure:
+
+- ``wavelength`` : The list of wavelengths that were dispersed.  This is the same for all sources.
+  The number of wavelengths will be approximately the instrument's spectral resolution R
+  times the oversample factor (which is 2 by default).
+- ``sources`` : A dictionary where each key is a source ID, and each value is a list of sub-dictionaries,
+  one for each PDT filename that contains part of that source. For most small sources the list will have
+  only one element, but large sources may be split across multiple files. Each subdictionary has
+  the following keys:
+
+  - ``filename`` : The filename that contains this piece of the source.
+  - ``input_xy`` : A list of all the (x, y) coordinates of that piece in the input direct image.
+
+The files for each source part are in ASDF format.  An example filename is
+``source_000333_order_1_part_0000.asdf``; this is rather self-explanatory, indicating the source ID,
+spectral order, and part number.  The part number is just a sequential index for large sources that
+have been split across multiple files - most sources will just have part 0000. Each of these files
+contains the following attributes, where ``n_dispersed`` indicates the total number of dispersed-frame
+pixels, ``n_input`` indicates the number of input direct-image pixels (this is always smaller than or
+equal to the ``--max_pixels_per_chunk`` step argument), and ``n_wave`` indicates the number
+of unique wavelengths:
+
+- ``source_id`` (int): The ID of the source.
+- ``spectral_order`` (int): The spectral order.
+- ``wavelength`` (float32) : The wavelengths that were modeled. These are identical to the wavelengths
+  in the ``manifest.json`` file. Shape ``(n_wave,)``.
+- ``input_xy`` (int64) : The (x, y) coordinates of each pixel in this piece of the source in the
+  input direct image. These are identical to the coordinates in the ``manifest.json`` file. Shape ``(n_input, 2)``.
+- ``grism_xy`` (uint16) : The (x, y) coordinates of each dispersed pixel in the grism image, ordered
+  by direct-image pixel. Shape ``(n_dispersed, 2)``.
+- ``fractional_area`` (float32) : The fractional area of each dispersed pixel that the input direct-image
+  pixel covers at that wavelength index. Shape ``(n_dispersed,)``.
+- ``pixel_idx_ptr`` (uint32) : Pointers into ``grism_xy`` indicating where the dispersed pixels corresponding
+  to each each direct-image pixel in ``input_xy`` start. Shape ``(n_input+1,)``.
+- ``wavelength_index`` (uint16) : Indices into ``wavelength`` at each pixel in ``grism_xy``.
+  Shape ``(n_dispersed,)``.
+
 
 .. _polynomial_flux_modeling:
 

@@ -4,10 +4,10 @@ from numpy.testing import assert_allclose
 from jwst.wfss_contam.disperse import (
     _build_dispersed_image_of_source,
     _replace_nans,
-    disperse,
+    disperse_and_model,
 )
-from jwst.wfss_contam.trace_pdt import (
-    build_trace_pdt,
+from jwst.wfss_contam.transform_interp import (
+    build_transform_interp,
     get_grism_detector_transform,
     native_wavelength_grid,
 )
@@ -61,7 +61,7 @@ def test_disperse_oversample_same_result(grism_wcs, direct_image_with_gradient):
             (ny - 1) / 2.0,
             oversample_factor=os,
         )
-        src = disperse(
+        src = disperse_and_model(
             x0,
             y0,
             flxs,
@@ -93,7 +93,7 @@ def _disperse_one_pixel(fluxes, band_wavelengths, grism_wcs, direct_image_wcs, s
     if sens_resp is None:
         sens_resp = np.ones(100)
     lambdas = _default_lambdas(grism_wcs)
-    src = disperse(
+    src = disperse_and_model(
         x0,
         y0,
         fluxes,
@@ -197,7 +197,7 @@ def _disperse_one_pixel_with_basis(grism_wcs, direct_image_wcs, basis_models=Non
     source_ids = np.array([_SOURCE_ID])
     sens_resp = np.ones_like(_SENS_WAVES)
     lambdas = _default_lambdas(grism_wcs)
-    return disperse(
+    return disperse_and_model(
         xs,
         ys,
         fluxes,
@@ -257,10 +257,9 @@ def test_flux_models_superposition(grism_wcs, direct_image_with_gradient):
 def test_build_dispersed_image_of_source_accumulates_duplicates():
     """Duplicate coordinates should sum their flux contributions."""
     img = _build_dispersed_image_of_source(
-        x=np.array([0, 0, 1]),
-        y=np.array([0, 0, 1]),
+        flat_idx=np.array([0, 0, 3]),
         flux=np.array([1.0, 2.0, 3.0]),
-        bounds=[0, 1, 0, 1],
+        shape=(2, 2),
     )
     assert_allclose(img, np.array([[3.0, 0.0], [0.0, 3.0]]))
 
@@ -279,8 +278,8 @@ def test_replace_nans_no_nans():
     assert filled is arr
 
 
-def test_disperse_with_trace_pdt_matches_exact(grism_wcs, direct_image_with_gradient):
-    """Dispersing with a trace_pdt should match the exact per-pixel transform."""
+def test_disperse_with_transform_interp_matches_exact(grism_wcs, direct_image_with_gradient):
+    """Dispersing with a transform_interp should match the exact per-pixel transform."""
     x0 = np.array([200.5])
     y0 = np.array([200.5])
     order = 1
@@ -289,7 +288,9 @@ def test_disperse_with_trace_pdt_matches_exact(grism_wcs, direct_image_with_grad
     source_id = np.array([50])
     direct_image_wcs = direct_image_with_gradient.meta.wcs
 
-    trace_pdt = build_trace_pdt(grism_wcs, order, _WMIN, _WMAX, _COORD_LIMITS, spacing=20)
+    transform_interp = build_transform_interp(
+        grism_wcs, order, _WMIN, _WMAX, _COORD_LIMITS, spacing=20
+    )
     lambdas = _default_lambdas(grism_wcs, order=order)
 
     common_kwargs = {
@@ -304,8 +305,8 @@ def test_disperse_with_trace_pdt_matches_exact(grism_wcs, direct_image_with_grad
         "grism_wcs": grism_wcs,
         "naxis": _NAXIS,
     }
-    exact = disperse(x0, y0, trace_pdt=None, **common_kwargs)
-    approx = disperse(x0, y0, trace_pdt=trace_pdt, **common_kwargs)
+    exact = disperse_and_model(x0, y0, transform_interp=None, **common_kwargs)
+    approx = disperse_and_model(x0, y0, transform_interp=transform_interp, **common_kwargs)
 
     img_exact = exact[_SOURCE_ID]["image"]
     img_approx = approx[_SOURCE_ID]["image"]
