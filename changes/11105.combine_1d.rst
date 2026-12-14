@@ -1,0 +1,1 @@
+Fix a crash encountered in combining TSO spectra with no WCS attached (e.g. for NIRISS SOSS).
