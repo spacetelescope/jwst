@@ -2,7 +2,7 @@ import os
 
 import numpy as np
 import pytest
-from astropy.io import fits
+from astropy.table import Table
 
 from jwst import datamodels
 from jwst.lib import reffile_utils
@@ -121,16 +121,11 @@ def create_multistripe(base_datamodel, format="SUB256M2_PRISM"):
     multistripe_datamodel.meta.subarray.xsize = ncols // nstripes
     # Adjust the integration times table
     itable = multistripe_datamodel.int_times
-    colnames = itable.columns.names
-    formats = itable.columns.formats
-    newcoldefs = []
+    colnames = itable.colnames
     newcollen = nints * nstripes
-    newcoldefs.append(
-        fits.Column(
-            name="integration_number", format="J", array=np.arange(newcollen, dtype=np.int32)
-        )
-    )
-    for column_number, column in enumerate(colnames):
+    newtable = Table(np.zeros(newcollen, dtype=multistripe_datamodel.get_dtype("int_times")))
+    newtable["integration_number"][:] = np.arange(newcollen, dtype=np.int32)
+    for column in colnames:
         if column == "integration_number":
             continue
         oldcol = itable[column]
@@ -144,9 +139,8 @@ def create_multistripe(base_datamodel, format="SUB256M2_PRISM"):
         # Add the entries at the end
         for j in range(nstripes):
             newcol[(nints - 1) * nstripes + j] = oldcol[-1] + j * deltas[-1]
-        newcoldefs.append(fits.Column(name=column, format=formats[column_number], array=newcol))
-    newtable = fits.BinTableHDU.from_columns(newcoldefs)
-    multistripe_datamodel.int_times = newtable.data
+        newtable[column][:] = newcol
+    multistripe_datamodel.int_times = newtable
     return multistripe_datamodel
 
 
