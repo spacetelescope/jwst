@@ -155,7 +155,7 @@ class Main:
         #     candidate associations
         #  3) Both discovered and all candidate associations.
         if not parsed.discover and not parsed.all_candidates and parsed.asn_candidate_ids is None:
-            parsed.discover = True
+            parsed.discover = False
             parsed.all_candidates = True
 
     def generate(self):
