@@ -30,9 +30,7 @@ class Extract1dStep(Step):
     extraction_type = option("box", "optimal", None, default="box") # Perform box or optimal extraction
     use_source_posn = boolean(default=None)  # use source coords to center extractions?
     position_offset = float(default=0)  # number of pixels to shift source trace in the cross-dispersion direction
-    model_nod_pair = boolean(default=True)  # For optimal extraction, model a negative nod if possible
-    optimize_psf_location = boolean(default=True)  # For optimal extraction, optimize source location
-    use_trace_model = boolean(default=False)  # For optimal extraction, use a trace model instead of a reference file
+
     smoothing_length = integer(default=None)  # background smoothing size
     bkg_fit = option("poly", "mean", "median", None, default=None)  # background fitting type
     bkg_order = integer(default=None, min=0)  # order of background polynomial fit
@@ -40,6 +38,11 @@ class Extract1dStep(Step):
     save_profile = boolean(default=False)  # save spatial profile to disk
     save_scene_model = boolean(default=False)  # save flux model to disk
     save_residual_image = boolean(default=False)  # save residual image to disk
+
+    model_nod_pair = boolean(default=True)  # For optimal extraction, model a negative nod if possible
+    optimize_psf_location = boolean(default=True)  # For optimal extraction, optimize source location
+    use_trace_model = boolean(default=False)  # For optimal extraction, use a trace model instead of a reference file
+    median_profile = boolean(default=False)  # For optimal extraction from a trace, use a median profile instead of the full trace
 
     center_xy = float_list(min=2, max=2, default=None)  # IFU extraction x/y center
     ifu_autocen = boolean(default=False) # Auto source centering for IFU point source data.
@@ -434,6 +437,7 @@ class Extract1dStep(Step):
                         self.model_nod_pair,
                         self.optimize_psf_location,
                         self.use_trace_model,
+                        self.median_profile,
                         self.save_profile,
                         self.save_scene_model,
                         self.save_residual_image,

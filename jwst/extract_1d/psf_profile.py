@@ -5,6 +5,7 @@ import numpy as np
 from scipy import ndimage, optimize
 from stdatamodels.jwst import datamodels
 
+from jwst.adaptive_trace_model.trace_model import median_crossdisp_profile
 from jwst.extract_1d.extract1d import extract1d
 from jwst.extract_1d.source_location import middle_from_wcs, nod_pair_location, trace_from_wcs
 
@@ -225,6 +226,59 @@ def _profile_residual(
     return np.nansum((model - cutout) ** 2 / cutout_var)
 
 
+def _median_profile_from_trace(psf_data, alpha, dispaxis):
+    """
+    Create a median profile from an input trace model.
+
+    Input data is collapsed along the wavelength axis at common spatial
+    coordinates.
+
+    Parameters
+    ----------
+    psf_data : ndarray
+        2D trace model.
+    alpha : ndarray
+        2D spatial coordinates for each pixel in ``psf_data``.
+    dispaxis : int
+        Dispersion axis.
+
+    Returns
+    -------
+    median_profile : ndarray
+        2D array
+    """
+    # Collapse the trace along wavelengths, inverting the dispersion direction if needed
+    if dispaxis == HORIZONTAL:
+        alpha_xdisp, medprof, _, _ = median_crossdisp_profile(
+            psf_data, np.ones_like(psf_data), alpha
+        )
+    else:
+        alpha_xdisp, medprof, _, _ = median_crossdisp_profile(
+            psf_data.T, np.ones_like(psf_data.T), alpha.T
+        )
+
+    if medprof is None:
+        raise ValueError("Cannot construct median profile: no valid data")
+
+    # Effective index into median profile
+    sort_idx = np.argsort(alpha_xdisp)
+    valid_alpha = np.isfinite(alpha_xdisp[sort_idx])
+    alpha_idx = np.interp(
+        alpha,
+        alpha_xdisp[sort_idx][valid_alpha],
+        sort_idx[valid_alpha],
+        left=np.nan,
+        right=np.nan,
+    )
+
+    # Map profile back onto input spatial coordinates
+    median_profile = np.full(psf_data.shape, np.nan)
+    is_finite = np.isfinite(alpha_idx)
+    median_profile[is_finite] = ndimage.map_coordinates(medprof, [alpha_idx[is_finite]], order=1)
+
+    return median_profile
+
+
 def psf_profile(
     input_model,
     trace,
@@ -232,7 +286,8 @@ def psf_profile(
     psf_ref_name,
     optimize_shifts=True,
     model_nod_pair=True,
-    use_trace_model=True,
+    use_trace_model=False,
+    median_profile=True,
 ):
     """
     Create a spatial profile from a PSF reference.
@@ -259,7 +314,10 @@ def psf_profile(
         Array of wavelength values, matching the input model data shape, for
         each pixel in the array.
     psf_ref_name : str
-        PSF reference filename.
+        PSF reference filename. May contain either a
+        `~stdatamodels.jwst.datamodels.SpecPsfModel` or a trace model matching
+        the data shape of the input model (e.g. the spline model produced as
+        intermediate output by `~jwst.adaptive_trace_model.AdaptiveTraceModelStep`).
     optimize_shifts : bool, optional
         If `True`, the spatial location of the trace will be optimized by
         minimizing the residuals in a scene model compared to the data in
@@ -272,6 +330,12 @@ def psf_profile(
         If `True` and a ``trace_model`` attribute is present in the data,
         the trace model will be directly used as the PSF profile instead
         of any reference file provided.
+    median_profile : bool, optional
+        If `True`, a median profile will be constructed from the input PSF
+        reference data and used instead of the full wavelength-dependent model.
+        This may be useful in the case of trace models constructed from the
+        data with poor signal-to-noise in some regions of the spectrum. Ignored
+        if the input PSF reference is a `~stdatamodels.jwst.datamodels.SpecPsfModel`.
 
     Returns
     -------
@@ -310,6 +374,10 @@ def psf_profile(
         cutout_var = input_model.var_rnoise[y0:y1, x0:x1]
     cutout_wl = wl_array[y0:y1, x0:x1]
 
+    # Get an index grid for the data cutout
+    cutout_shape = cutout.shape
+    _y, _x = np.mgrid[: cutout_shape[0], : cutout_shape[1]]
+
     # Read in reference file or trace model
     if use_trace_model:
         if getattr(input_model, "trace_model", None) is None:
@@ -321,6 +389,7 @@ def psf_profile(
         psf_model = open_psf(psf_ref_name, slit_name)
 
     # Check for trace model style psf
+    exp_type = input_model.meta.exposure.type
     if not hasattr(psf_model, "wave"):
         if psf_model.shape == data_shape:
             # Ignore any negative data in the model
@@ -336,6 +405,20 @@ def psf_profile(
         psf_center_row = None
         psf_center_col = None
         wave_idx = None
+
+        if median_profile:
+            # Median profile needs to be collapsed along spatial coordinates:
+            # get slit coordinates for the cutout array
+            if exp_type.startswith("MIR"):
+                alpha, _, _ = wcs.transform(wcs.available_frames[0], "alpha_beta", _x + x0, _y + y0)
+            elif exp_type.startswith("NRS"):
+                _, alpha, _ = wcs.transform(wcs.available_frames[0], "slit_frame", _x + x0, _y + y0)
+            else:
+                raise ValueError("Unsupported exposure type")
+
+            # Replace the psf data with the median profile, mapped onto the array
+            psf_data = _median_profile_from_trace(psf_data, alpha, dispaxis)
+
     else:
         # Reference file PSF: 1D wavelengths, typically oversampled
         psf_data = psf_model.data
@@ -355,6 +438,9 @@ def psf_profile(
             right=np.nan,
         )
 
+        if median_profile:
+            log.warning("Median profile parameter is ignored for PSF reference files.")
+
     # Get the nominal center of the cutout
     middle_disp, middle_xdisp, middle_wl = middle_from_wcs(wcs, bbox, dispaxis)
 
@@ -367,7 +453,6 @@ def psf_profile(
         # Set the location to the middle of the cross-dispersion
         # all the way across the array
         location = middle_xdisp
-        exp_type = input_model.meta.exposure.type
         if dispaxis == HORIZONTAL:
             trace = trace_from_wcs(
                 exp_type, data_shape, bbox, wcs, middle_disp, middle_xdisp, dispaxis
@@ -408,10 +493,6 @@ def psf_profile(
                         "PSF location optimization is recommended when negative nods are modeled."
                     )
                 nod_offset = location - nod_center
-
-    # Get an index grid for the data cutout
-    cutout_shape = cutout.shape
-    _y, _x = np.mgrid[: cutout_shape[0], : cutout_shape[1]]
 
     # Scale the trace location to the subsampled psf and
     # add the wavelength and spatial shifts to the coordinates to map to

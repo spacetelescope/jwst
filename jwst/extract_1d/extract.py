@@ -177,6 +177,7 @@ def get_extract_parameters(
     model_nod_pair=False,
     optimize_psf_location=False,
     use_trace_model=False,
+    median_profile=False,
     extraction_type="box",
     psf_ref_name="N/A",
 ):
@@ -248,6 +249,12 @@ def get_extract_parameters(
         If `True` and ``extraction_type`` is 'optimal' and a ``trace_model``
         attribute is present in the data, the trace model will be directly used
         as the PSF profile instead of any reference file provided.
+    median_profile : bool, optional
+        If `True`, a median profile will be constructed from the input PSF
+        reference data and used instead of the full wavelength-dependent model.
+        This may be useful in the case of trace models constructed from the
+        data with poor signal-to-noise in some regions of the spectrum. Ignored
+        if the input PSF reference is a `~stdatamodels.jwst.datamodels.SpecPsfModel`.
     extraction_type : str, optional
         Extraction type ('box' or 'optimal').  Optimal extraction is
         only available if ``psf_ref_name`` is not 'N/A'.  If set to None,
@@ -285,6 +292,7 @@ def get_extract_parameters(
         extract_params["model_nod_pair"] = False
         extract_params["optimize_psf_location"] = False
         extract_params["use_trace_model"] = False
+        extract_params["median_profile"] = False
         extract_params["psf"] = "N/A"
         extract_params["independent_var"] = "pixel"
         extract_params["trace"] = None
@@ -413,6 +421,7 @@ def get_extract_parameters(
                     extract_params["psf"] = psf_ref_name
                     extract_params["optimize_psf_location"] = optimize_psf_location
                     extract_params["use_trace_model"] = use_trace_model
+                    extract_params["median_profile"] = median_profile
                     extract_params["model_nod_pair"] = model_nod_pair
 
                     # Check for a valid PSF file
@@ -1250,6 +1259,7 @@ def define_aperture(input_model, slit, extract_params, exp_type):
             model_nod_pair=extract_params["model_nod_pair"],
             optimize_shifts=extract_params["optimize_psf_location"],
             use_trace_model=extract_params["use_trace_model"],
+            median_profile=extract_params["median_profile"],
         )
         if len(profiles) > 1:
             profile, nod_profile = profiles
@@ -2115,6 +2125,7 @@ def run_extract1d(
     model_nod_pair=False,
     optimize_psf_location=True,
     use_trace_model=False,
+    median_profile=False,
     save_profile=False,
     save_scene_model=False,
     save_residual_image=False,
@@ -2176,6 +2187,12 @@ def run_extract1d(
         If `True` and ``extraction_type`` is 'optimal' and a ``trace_model`` attribute
         is present in the data, the trace model will be directly used as the PSF
         profile instead of any reference file provided.
+    median_profile : bool, optional
+        If `True`, a median profile will be constructed from the input PSF
+        reference data and used instead of the full wavelength-dependent model.
+        This may be useful in the case of trace models constructed from the
+        data with poor signal-to-noise in some regions of the spectrum. Ignored
+        if the input PSF reference is a `~stdatamodels.jwst.datamodels.SpecPsfModel`.
     save_profile : bool
         If `True`, the spatial profiles created for the input model will be returned
         as `~stdatamodels.jwst.datamodels.ImageModel`.
@@ -2321,6 +2338,7 @@ def run_extract1d(
                     model_nod_pair=model_nod_pair,
                     optimize_psf_location=optimize_psf_location,
                     use_trace_model=use_trace_model,
+                    median_profile=median_profile,
                 )
             except ContinueError:
                 continue
@@ -2395,6 +2413,7 @@ def run_extract1d(
                     model_nod_pair=model_nod_pair,
                     optimize_psf_location=optimize_psf_location,
                     use_trace_model=use_trace_model,
+                    median_profile=median_profile,
                 )
             except ContinueError:
                 pass
