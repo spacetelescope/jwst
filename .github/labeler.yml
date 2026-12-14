@@ -163,11 +163,6 @@ extract_2d:
       - any-glob-to-any-file:
           - "**/extract_2d/**/*"
 
-firstframe:
-  - changed-files:
-      - any-glob-to-any-file:
-          - "**/firstframe/**/*"
-
 flatfield:
   - changed-files:
       - any-glob-to-any-file:

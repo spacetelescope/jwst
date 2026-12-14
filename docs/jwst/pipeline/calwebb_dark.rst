@@ -25,7 +25,7 @@ pipeline, the order of steps is a bit different for MIRI exposures.
 +---------------------------------------+-----------------------------------------+
 | :ref:`ipc <ipc_step>` [1]_            | :ref:`ipc <ipc_step>`                   |
 +---------------------------------------+-----------------------------------------+
-| :ref:`superbias <superbias_step>`     | :ref:`firstframe <firstframe_step>`     |
+| :ref:`superbias <superbias_step>`     |                                         |
 +---------------------------------------+-----------------------------------------+
 | :ref:`refpix <refpix_step>`           | :ref:`lastframe <lastframe_step>`       |
 +---------------------------------------+-----------------------------------------+
