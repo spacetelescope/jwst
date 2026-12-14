@@ -1,8 +1,7 @@
 import logging
 
 import numpy as np
-from astropy.io.fits import FITS_rec
-from astropy.table import vstack
+from astropy.table import Table, vstack
 from stdatamodels.jwst import datamodels
 
 from jwst.adaptive_trace_model import adaptive_trace_model_step
@@ -137,17 +136,26 @@ class Tso3Pipeline(Pipeline):
             x1d_result = datamodels.TSOMultiSpecModel()
             x1d_result.update(input_models[0], only="PRIMARY")
             nint = input_models[0].meta.exposure.nints
-            x1d_result.int_times = FITS_rec.from_columns(
-                input_models[0].int_times.columns, nrows=nint
-            )
+            int_times_dtype = x1d_result.get_dtype("int_times")
+            x1d_result.int_times = np.zeros((nint,), dtype=int_times_dtype)
 
             nstripe = 0
             stripe_times = getattr(input_models[0], "int_times_stripe", None)
             if stripe_times is not None and len(stripe_times) > 0:
+                # Pad stripe table with zeros if the input has fewer than nrows.
+                # Copying metadata preserves units
                 nstripe = np.max(stripe_times["stripe_number"])
-                x1d_result.int_times_stripe = FITS_rec.from_columns(
-                    input_models[0].int_times_stripe.columns, nrows=nint * nstripe
+                nrows = nint * nstripe
+                output_stripe_times = Table(
+                    [
+                        column.copy(data=np.zeros((nrows, *column.shape[1:]), dtype=column.dtype))
+                        for column in stripe_times.itercols()
+                    ],
+                    meta=stripe_times.meta,
                 )
+                ncopy = min(len(stripe_times), nrows)
+                output_stripe_times[:ncopy] = stripe_times[:ncopy]
+                x1d_result.int_times_stripe = output_stripe_times
 
             # Remove source_type from the output model, if it exists, to prevent
             # the creation of an empty SCI extension just for that keyword.

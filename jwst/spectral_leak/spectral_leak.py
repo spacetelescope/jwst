@@ -31,15 +31,15 @@ def do_correction(sp_leak_ref, ch1b, ch3a):
     output_model : `~stdatamodels.jwst.datamodels.RampModel`
         Spectral leak corrected science data.
     """
-    wave1b = ch1b.spec[0].spec_table.WAVELENGTH
-    spec1b = ch1b.spec[0].spec_table.FLUX
+    wave1b = ch1b.spec[0].spec_table["WAVELENGTH"]
+    spec1b = ch1b.spec[0].spec_table["FLUX"]
 
-    wave3a = ch3a.spec[0].spec_table.WAVELENGTH
-    spec3a = ch3a.spec[0].spec_table.FLUX
+    wave3a = ch3a.spec[0].spec_table["WAVELENGTH"]
+    spec3a = ch3a.spec[0].spec_table["FLUX"]
 
     with datamodels.MirMrsPtCorrModel(sp_leak_ref) as leak_ref:
-        leak_wave = leak_ref.leakcor_table.wavelength
-        leak_percent = leak_ref.leakcor_table.frac_leak
+        leak_wave = leak_ref.leakcor_table["wavelength"]
+        leak_percent = leak_ref.leakcor_table["frac_leak"]
 
     # Spectral leak vector
 
@@ -59,8 +59,8 @@ def do_correction(sp_leak_ref, ch1b, ch3a):
     if isinstance(ch1b, datamodels.MRSMultiSpecModel) and isinstance(
         ch3a, datamodels.MRSMultiSpecModel
     ):
-        spec1b_rf = ch1b.spec[0].spec_table.RF_FLUX
-        spec3a_rf = ch3a.spec[0].spec_table.RF_FLUX
+        spec1b_rf = ch1b.spec[0].spec_table["RF_FLUX"]
+        spec3a_rf = ch3a.spec[0].spec_table["RF_FLUX"]
         leak_rf = np.interp(wave3a, 2 * wave1b, spec1b_rf) * np.interp(
             wave3a, leak_wave, leak_percent
         )

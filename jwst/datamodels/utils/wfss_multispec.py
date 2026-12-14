@@ -72,7 +72,7 @@ def make_wfss_multiexposure(input_list):
 
             # if this is the first time this exposure has been encountered,
             # create a new dictionary entry for it
-            n_rows = spec.spec_table.shape[0]
+            n_rows = len(spec.spec_table)
             if exp_number not in exposure_counter:
                 exposure_counter[exp_number] = {
                     "n_rows": n_rows,
@@ -141,7 +141,7 @@ def make_wfss_multiexposure(input_list):
             )
 
             # special handling for N_ALONGDISP because not defined in specmeta schema
-            fltdata[spec_idx]["N_ALONGDISP"] = spec.spec_table.shape[0]
+            fltdata[spec_idx]["N_ALONGDISP"] = len(spec.spec_table)
 
     # Finally, create a new WFSSMultiSpecModel to hold the combined data
     # with one WFSSMultiSpecModel table per exposure

@@ -767,8 +767,8 @@ def setup_inputs_ramp_model_new(dims, frame_data, timing, variance):
     group_time = (groupgap + nframes) * tframe
 
     # Setup the RampModel
-    int_times = np.zeros((nints,))
-    rampmodel = RampModel((nints, ngroups, nrows, ncols), int_times=int_times)
+    rampmodel = RampModel((nints, ngroups, nrows, ncols))
+    rampmodel.int_times = np.zeros(nints, dtype=rampmodel.get_dtype("int_times"))
 
     rampmodel.meta.instrument.name = "MIRI"
     rampmodel.meta.instrument.detector = "MIRIMAGE"
@@ -865,9 +865,8 @@ def setup_inputs(
     gdq = np.zeros(shape=(nints, ngroups, nrows, ncols), dtype=np.uint8)
     gain = np.ones(shape=(nrows, ncols), dtype=np.float32) * gain
     rnoise = np.full((nrows, ncols), readnoise, dtype=np.float32)
-    int_times = np.zeros((nints,))
-
-    model1 = RampModel(data=data, err=err, pixeldq=pixdq, groupdq=gdq, int_times=int_times)
+    model1 = RampModel(data=data, err=err, pixeldq=pixdq, groupdq=gdq)
+    model1.int_times = np.zeros(nints, dtype=model1.get_dtype("int_times"))
     model1.meta.instrument.name = "MIRI"
     model1.meta.instrument.detector = "MIRIMAGE"
     model1.meta.instrument.filter = "F480M"

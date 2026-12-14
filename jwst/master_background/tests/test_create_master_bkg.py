@@ -12,8 +12,8 @@ def test_create_master_bkg(caplog):
     # Good: all data match and have expected shapes
     model = create_master_bkg.create_background(wl, surf_bright)
 
-    tab_wavelength = model.spec[0].spec_table["wavelength"]
-    tab_surf_bright = model.spec[0].spec_table["surf_bright"]
+    tab_wavelength = model.spec[0].spec_table["WAVELENGTH"]
+    tab_surf_bright = model.spec[0].spec_table["SURF_BRIGHT"]
     assert np.allclose(wl, tab_wavelength, rtol=1.0e-10)
     assert np.allclose(surf_bright, tab_surf_bright, rtol=1.0e-10)
 

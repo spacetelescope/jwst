@@ -363,16 +363,16 @@ def test_save_output_wfss_l2(tmp_path, mock_niriss_wfss_l2):
         suffix="x1d",
     )
     # test that optional contam columns got handled
-    flux = result.spec[0].spec_table["flux"]
-    contam = result.spec[0].spec_table["contam"]
-    contamcorr = result.spec[0].spec_table["contamcorr_flux"]
+    flux = result.spec[0].spec_table["FLUX"]
+    contam = result.spec[0].spec_table["CONTAM"]
+    contamcorr = result.spec[0].spec_table["CONTAMCORR_FLUX"]
     np.testing.assert_allclose(contam, 150.0)
     # ensure that the sum of contam and corr equals the un-contamintated flux.
     np.testing.assert_allclose(contam + contamcorr, flux, rtol=1e-6)
 
-    sb = result.spec[0].spec_table["surf_bright"]
-    corr_sb = result.spec[0].spec_table["contamcorr_surf_bright"]
-    contamsb = result.spec[0].spec_table["contamsb"]
+    sb = result.spec[0].spec_table["SURF_BRIGHT"]
+    corr_sb = result.spec[0].spec_table["CONTAMCORR_SURF_BRIGHT"]
+    contamsb = result.spec[0].spec_table["CONTAMSB"]
     np.testing.assert_allclose(contamsb, 3.0)
     # ensure that the sum of contam and corr equals the un-contamintated flux.
     np.testing.assert_allclose(contamsb + corr_sb, sb, rtol=1e-6)

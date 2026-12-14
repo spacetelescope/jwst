@@ -127,11 +127,11 @@ def create_background_from_multispec(bkg_model, sigma_clip=3, median_kernel=1):
 
     if median_kernel > 1:
         log.info(f"Applying moving-median boxcar of width {median_kernel}.")
-        master_bkg.spec[0].spec_table["surf_bright"] = medfilt(
-            master_bkg.spec[0].spec_table["surf_bright"], kernel_size=[median_kernel]
+        master_bkg.spec[0].spec_table["SURF_BRIGHT"] = medfilt(
+            master_bkg.spec[0].spec_table["SURF_BRIGHT"], kernel_size=[median_kernel]
         )
-        master_bkg.spec[0].spec_table["flux"] = medfilt(
-            master_bkg.spec[0].spec_table["flux"], kernel_size=[median_kernel]
+        master_bkg.spec[0].spec_table["FLUX"] = medfilt(
+            master_bkg.spec[0].spec_table["FLUX"], kernel_size=[median_kernel]
         )
 
     return master_bkg

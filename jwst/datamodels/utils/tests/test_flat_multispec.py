@@ -54,8 +54,8 @@ def input_spec():
     spec.source_id = 1
 
     # Set some units
-    for column in spec.spec_table.columns:
-        column.unit = "s"
+    for column in spec.spec_table.colnames:
+        spec.spec_table[column].unit = "s"
     return spec
 
 
@@ -203,15 +203,17 @@ def test_populate_recarray(empty_recarray, ignore_columns, monkeypatch):
 
 def test_copy_column_units(input_spec, output_spec):
     # Before copying, units are blank
-    expected = [""] * len(output_spec.spec_table.columns)
-    assert output_spec.spec_table.columns.units == expected
+    expected = [None] * len(output_spec.spec_table.columns)
+    assert [output_spec.spec_table[col].unit for col in output_spec.spec_table.colnames] == expected
 
     copy_column_units(input_spec, output_spec)
 
     # After copying, expected units are blank if not in input spectrum,
     # otherwise matched.
-    expected[: len(input_spec.spec_table.columns)] = input_spec.spec_table.columns.units
-    assert output_spec.spec_table.columns.units == expected
+    expected[: len(input_spec.spec_table.columns)] = [
+        input_spec.spec_table[col].unit for col in input_spec.spec_table.colnames
+    ]
+    assert [output_spec.spec_table[col].unit for col in output_spec.spec_table.colnames] == expected
 
 
 def test_set_schema_units():

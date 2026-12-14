@@ -2068,7 +2068,7 @@ def test_spec_fits_wcs(tmp_path, nirspec_cal, use_source_location):
     assert im.wavetable is not None
     # The column name is recorded in the slit metadata
     assert slit.meta.wcsinfo.ps1_1 == f"wave_slit_{slit.name}"
-    assert slit.meta.wcsinfo.ps1_1 in im.wavetable.columns.names
+    assert slit.meta.wcsinfo.ps1_1 in im.wavetable.colnames
 
     # GWCS
     x, y = grid_from_bounding_box(slit.meta.wcs.bounding_box)

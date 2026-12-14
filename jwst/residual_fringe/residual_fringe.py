@@ -286,7 +286,7 @@ class ResidualFringeCorrection:
 
                     col_weight = ss_weight[:, col]
                     col_max_amp = np.interp(
-                        col_wmap, self.max_amp["Wavelength"], self.max_amp["Amplitude"]
+                        col_wmap, self.max_amp["wavelength"], self.max_amp["amplitude"]
                     )
                     col_snr2 = np.where(col_snr > 10, 1, 0)  # hardcoded at snr > 10 for now
 

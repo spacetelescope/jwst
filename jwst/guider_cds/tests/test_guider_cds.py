@@ -114,19 +114,28 @@ def test_table_extensions(make_guider_image_and_refs):
 
     model, gain_model, readnoise_model = make_guider_image_and_refs
 
-    model.planned_star_table = np.arange(0, 11)
-    model.flight_star_table = np.arange(0, 11)
-    model.pointing_table = np.arange(0, 11)
-    model.centroid_table = np.arange(0, 11)
-    model.track_sub_table = np.arange(0, 11)
+    table_names = (
+        "planned_star_table",
+        "flight_star_table",
+        "pointing_table",
+        "centroid_table",
+        "track_sub_table",
+    )
+    for table_name in table_names:
+        table = np.zeros(2, dtype=model.get_dtype(table_name))
+        for index, name in enumerate(table.dtype.names):
+            table[name] = [b"A", b"B"] if table.dtype[name].kind == "S" else [index + 1, index + 2]
+        setattr(model, table_name, table)
 
     result = guider_cds(model, gain_model, readnoise_model)
 
-    assert "planned_star_table" in result
-    assert "flight_star_table" in result
-    assert "pointing_table" in result
-    assert "centroid_table" in result
-    assert "track_sub_table" in result
+    for table_name in table_names:
+        assert table_name in result
+        input_table = getattr(model, table_name)
+        output_table = getattr(result, table_name)
+        assert output_table.colnames == input_table.colnames
+        for name in input_table.colnames:
+            np.testing.assert_array_equal(output_table[name], input_table[name])
 
 
 def test_err_nonzero(make_guider_image_and_refs):

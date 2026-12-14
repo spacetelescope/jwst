@@ -166,11 +166,12 @@ class ApCorrBase(abc.ABC):
             A single row from the reference table.
         """
         table = self._reference_table.copy()
+        table.convert_bytestring_to_unicode()
 
         for key, value in self.match_pars.items():
             if isinstance(value, str):
                 # Not all files will have the same format as input model metadata values.
-                table = table[np.strings.upper(table[key]) == value.upper()]
+                table = table[np.strings.upper(table[key].data) == value.upper()]
             else:
                 table = table[table[key] == value]
 
@@ -277,7 +278,7 @@ class ApCorrPhase(ApCorrBase):
         coefs = []
         for row in spec_table:
             try:
-                correction = self.apcorr_func(row["wavelength"], row["npixels"], self.phase)
+                correction = self.apcorr_func(row["WAVELENGTH"], row["NPIXELS"], self.phase)
             except ValueError:
                 # Some input wavelengths might not be supported
                 # (especially at the ends of the range)
@@ -302,14 +303,14 @@ class ApCorrPhase(ApCorrBase):
             Use ``self.tabulated_correction`` to perform the aperture correction?
             Default is `False` (recompute correction from scratch).
         """
-        flux_cols_to_correct = ("flux", "flux_error", "surf_bright", "sb_error")
+        flux_cols_to_correct = ("FLUX", "FLUX_ERROR", "SURF_BRIGHT", "SB_ERROR")
         var_cols_to_correct = (
-            "flux_var_poisson",
-            "flux_var_rnoise",
-            "flux_var_flat",
-            "sb_var_poisson",
-            "sb_var_rnoise",
-            "sb_var_flat",
+            "FLUX_VAR_POISSON",
+            "FLUX_VAR_RNOISE",
+            "FLUX_VAR_FLAT",
+            "SB_VAR_POISSON",
+            "SB_VAR_RNOISE",
+            "SB_VAR_FLAT",
         )
 
         if use_tabulated:
@@ -326,7 +327,7 @@ class ApCorrPhase(ApCorrBase):
         else:
             for row in spec_table:
                 try:
-                    correction = self.apcorr_func(row["wavelength"], row["npixels"], self.phase)
+                    correction = self.apcorr_func(row["WAVELENGTH"], row["NPIXELS"], self.phase)
                 except ValueError:
                     # Some input wavelengths might not be supported
                     # (especially at the ends of the range)
@@ -411,22 +412,22 @@ class ApCorrRadial(ApCorrBase):
         # check if MIRI data and correct the residual fringe flux and surface brightness columns.
         if self.model.meta.instrument.name == "MIRI":
             flux_cols_to_correct = (
-                "flux",
-                "flux_error",
-                "surf_bright",
-                "sb_error",
-                "rf_flux",
-                "rf_surf_bright",
+                "FLUX",
+                "FLUX_ERROR",
+                "SURF_BRIGHT",
+                "SB_ERROR",
+                "RF_FLUX",
+                "RF_SURF_BRIGHT",
             )
         else:
-            flux_cols_to_correct = ("flux", "flux_error", "surf_bright", "sb_error")
+            flux_cols_to_correct = ("FLUX", "FLUX_ERROR", "SURF_BRIGHT", "SB_ERROR")
         var_cols_to_correct = (
-            "flux_var_poisson",
-            "flux_var_rnoise",
-            "flux_var_flat",
-            "sb_var_poisson",
-            "sb_var_rnoise",
-            "sb_var_flat",
+            "FLUX_VAR_POISSON",
+            "FLUX_VAR_RNOISE",
+            "FLUX_VAR_FLAT",
+            "SB_VAR_POISSON",
+            "SB_VAR_RNOISE",
+            "SB_VAR_FLAT",
         )
 
         correction = np.asarray(self.apcorr_correction[: len(spec_table)], dtype=float)
@@ -547,27 +548,27 @@ class ApCorr(ApCorrBase):
             Table of aperture corrections values from apcorr reference file.
         """
         flux_cols_to_correct = (
-            "flux",
-            "flux_error",
-            "contam",
-            "contamcorr_flux",
-            "surf_bright",
-            "sb_error",
-            "contamsb",
-            "contamcorr_surf_bright",
+            "FLUX",
+            "FLUX_ERROR",
+            "CONTAM",
+            "CONTAMCORR_FLUX",
+            "SURF_BRIGHT",
+            "SB_ERROR",
+            "CONTAMSB",
+            "CONTAMCORR_SURF_BRIGHT",
         )
         var_cols_to_correct = (
-            "flux_var_poisson",
-            "flux_var_rnoise",
-            "flux_var_flat",
-            "sb_var_poisson",
-            "sb_var_rnoise",
-            "sb_var_flat",
+            "FLUX_VAR_POISSON",
+            "FLUX_VAR_RNOISE",
+            "FLUX_VAR_FLAT",
+            "SB_VAR_POISSON",
+            "SB_VAR_RNOISE",
+            "SB_VAR_FLAT",
         )
         # Here apcorr_func is a RectBivariateSpline instance, and grid=False
         # specifies that we want to evaluate the function at the given points rather than on a grid
         # spanned by the input arrays, which is the default behavior of RectBivariateSpline.
-        correction = self.apcorr_func(spec_table["npixels"], spec_table["wavelength"], grid=False)
+        correction = self.apcorr_func(spec_table["NPIXELS"], spec_table["WAVELENGTH"], grid=False)
 
         for col in flux_cols_to_correct:
             if col in spec_table.columns:

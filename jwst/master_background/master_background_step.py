@@ -162,12 +162,12 @@ class MasterBackgroundStep(Step):
 
             if self.median_kernel > 1:
                 log.info(f"Applying moving-median boxcar of width {self.median_kernel}.")
-                master_background.spec[0].spec_table["surf_bright"] = medfilt(
-                    master_background.spec[0].spec_table["surf_bright"],
+                master_background.spec[0].spec_table["SURF_BRIGHT"] = medfilt(
+                    master_background.spec[0].spec_table["SURF_BRIGHT"],
                     kernel_size=[self.median_kernel],
                 )
-                master_background.spec[0].spec_table["flux"] = medfilt(
-                    master_background.spec[0].spec_table["flux"],
+                master_background.spec[0].spec_table["FLUX"] = medfilt(
+                    master_background.spec[0].spec_table["FLUX"],
                     kernel_size=[self.median_kernel],
                 )
 

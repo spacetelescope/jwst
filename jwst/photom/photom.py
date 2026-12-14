@@ -546,7 +546,7 @@ class DataSet:
         else:
             # check for subarray in the phot_table: older files do not have it
             fields_to_match = {"filter": self.filter, "pupil": self.pupil}
-            if "subarray" in ftab.phot_table.columns.names:
+            if "subarray" in ftab.phot_table.colnames:
                 log.info("Matching to subarray: %s", self.subarray)
                 fields_to_match["subarray"] = self.subarray
 
@@ -687,7 +687,7 @@ class DataSet:
         # but store it because it needs to be inversely applied to surface brightness later
         pixar_sr, _ = self.pixarea_from_ftab(ftab)
         self.sb_conversion = pixar_sr * 1.0e6  # MJy/sr to Jy
-        ftab.phot_table["PHOTMJSR"] *= self.sb_conversion  # MJy/sr to Jy
+        ftab.phot_table["photmjsr"] *= self.sb_conversion  # MJy/sr to Jy
 
         for spec in self.input.spec:
             self.specnum += 1
@@ -973,16 +973,16 @@ class DataSet:
             flux_squared_unit = "MJy^2"
 
             spec = self.input.spec[self.specnum]
-            spec.spec_table.FLUX[self.integ_row] *= conversion
-            spec.spec_table.FLUX_ERROR[self.integ_row] *= conversion
-            spec.spec_table.FLUX_VAR_POISSON[self.integ_row] *= conversion**2.0
-            spec.spec_table.FLUX_VAR_RNOISE[self.integ_row] *= conversion**2.0
-            spec.spec_table.FLUX_VAR_FLAT[self.integ_row] *= conversion**2.0
-            spec.spec_table.BACKGROUND[self.integ_row] *= conversion
-            spec.spec_table.BKGD_ERROR[self.integ_row] *= conversion
-            spec.spec_table.BKGD_VAR_POISSON[self.integ_row] *= conversion**2.0
-            spec.spec_table.BKGD_VAR_RNOISE[self.integ_row] *= conversion**2.0
-            spec.spec_table.BKGD_VAR_FLAT[self.integ_row] *= conversion**2.0
+            spec.spec_table["FLUX"][self.integ_row] *= conversion
+            spec.spec_table["FLUX_ERROR"][self.integ_row] *= conversion
+            spec.spec_table["FLUX_VAR_POISSON"][self.integ_row] *= conversion**2.0
+            spec.spec_table["FLUX_VAR_RNOISE"][self.integ_row] *= conversion**2.0
+            spec.spec_table["FLUX_VAR_FLAT"][self.integ_row] *= conversion**2.0
+            spec.spec_table["BACKGROUND"][self.integ_row] *= conversion
+            spec.spec_table["BKGD_ERROR"][self.integ_row] *= conversion
+            spec.spec_table["BKGD_VAR_POISSON"][self.integ_row] *= conversion**2.0
+            spec.spec_table["BKGD_VAR_RNOISE"][self.integ_row] *= conversion**2.0
+            spec.spec_table["BKGD_VAR_FLAT"][self.integ_row] *= conversion**2.0
 
             spec.spec_table.columns["FLUX"].unit = flux_unit
             spec.spec_table.columns["FLUX_ERROR"].unit = flux_unit
