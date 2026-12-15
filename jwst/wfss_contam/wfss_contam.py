@@ -14,8 +14,8 @@ from stdatamodels.jwst.transforms.models import (
 
 from jwst.assign_wcs.util import get_bounding_box_extents
 from jwst.lib.catalog_utils import read_source_catalog
+from jwst.wfss_contam.foreoptics import pre_reject_outside_pom
 from jwst.wfss_contam.observations import Observation
-from jwst.wfss_contam.pom import pre_reject_outside_pom
 from jwst.wfss_contam.sens1d import get_photom_data
 from jwst.wfss_contam.wavefit import (
     SpectralFitError,

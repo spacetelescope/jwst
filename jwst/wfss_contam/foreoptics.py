@@ -63,23 +63,23 @@ def pre_reject_outside_pom(source_catalog, foreoptics_model, sky_to_detector):
             "ignore", category=RuntimeWarning, message=".*the trace polynomial is not monotonic"
         )
         x, y, _, _ = sky_to_detector(ra, dec, 1.0, 1)  # ra, dec, wavelength, order
-    x = x.reshape(n_sources, 4)
-    y = y.reshape(n_sources, 4)
+    x = x.reshape(4, n_sources).T
+    y = y.reshape(4, n_sources).T
 
     # the mask is defined such that the detector-frame 0,0 is at xstart,ystart
     # we don't care about special regions here, only zero-throughput areas
-    mask = foreoptics_model.mask.astype(bool) == 0
+    mask = foreoptics_model.mask.astype(bool)
     xstart = foreoptics_model.meta.xstart
     ystart = foreoptics_model.meta.ystart
 
     # figure out the region outside which the mask is always zero.
     # There can be zero-throughput regions scattered throughout the mask, but
     # here we only pre-reject regions outside the non-zero regions of the mask.
-    non_zero_y, non_zero_x = np.where(mask)
-    x_min = np.min(non_zero_x) - xstart
-    x_max = np.max(non_zero_x) - xstart
-    y_min = np.min(non_zero_y) - ystart
-    y_max = np.max(non_zero_y) - ystart
+    good_y, good_x = np.where(mask != 0)
+    x_min = np.min(good_x) - xstart
+    x_max = np.max(good_x) - xstart
+    y_min = np.min(good_y) - ystart
+    y_max = np.max(good_y) - ystart
 
     # easiest case: all corners of the source are outside the POM
     outside_pom = (

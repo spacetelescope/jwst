@@ -309,9 +309,9 @@ def foreoptics_ref_model():
         Fore-optics reference model.
     """
     pom = dm.WFSSForeModel()
-    pom.meta.xstart = 300
-    pom.meta.ystart = 300
-    pom.mask = np.zeros((3000, 3000))
-    pom.mask[150:-150, 150:-150] = 1
+    pom.meta.xstart = 50
+    pom.meta.ystart = 0
+    pom.mask = np.zeros((300, 600))
+    pom.mask[100:-100, 100:-100] = 1
     yield pom
     pom.close()
