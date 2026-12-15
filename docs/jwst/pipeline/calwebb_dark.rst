@@ -25,13 +25,11 @@ pipeline, the order of steps is a bit different for MIRI exposures.
 +---------------------------------------+-----------------------------------------+
 | :ref:`ipc <ipc_step>` [1]_            | :ref:`ipc <ipc_step>`                   |
 +---------------------------------------+-----------------------------------------+
-| :ref:`superbias <superbias_step>`     |                                         |
+| :ref:`superbias <superbias_step>`     | :ref:`lastframe <lastframe_step>`       |
 +---------------------------------------+-----------------------------------------+
-| :ref:`refpix <refpix_step>`           | :ref:`lastframe <lastframe_step>`       |
+| :ref:`refpix <refpix_step>`           | :ref:`reset <reset_step>`               |
 +---------------------------------------+-----------------------------------------+
-| :ref:`linearity <linearity_step>`     | :ref:`reset <reset_step>`               |
-+---------------------------------------+-----------------------------------------+
-|                                       | :ref:`linearity <linearity_step>`       |
+| :ref:`linearity <linearity_step>`     | :ref:`linearity <linearity_step>`       |
 +---------------------------------------+-----------------------------------------+
 |                                       | :ref:`rscd <rscd_step>`                 |
 +---------------------------------------+-----------------------------------------+
