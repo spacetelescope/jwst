@@ -809,6 +809,7 @@ def contam_corr(
         )
         good_ids = np.array(good_ids)[is_on_pom]
         sourcecat = sourcecat[is_on_pom]
+        log.info(f"Number of sources on POM for order {order}: {np.sum(is_on_pom)}")
         is_in_bounds = _reject_off_detector_bounds(
             sourcecat,
             grism_wcs.get_transform("world", "grism_detector"),

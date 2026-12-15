@@ -317,7 +317,8 @@ def create_grism_bbox(
     input_model : `~stdatamodels.jwst.datamodels.ImageModel`
         Data model which holds the grism image
     reference_files : dict, optional
-        Dictionary of reference file names.
+        Dictionary of reference file names. If a foreoptics reference is supplied,
+        sources fully outside its POM bounds are excluded.
         If `None`, ``wavelength_range`` must be supplied to specify
         the orders and corresponding wavelength ranges to be used in extraction.
     mmag_extract : float, optional
@@ -413,8 +414,17 @@ def create_grism_bbox(
     log.info(f"Getting objects from {input_model.meta.source_catalog}")
     log.info("Creating bounding boxes for grism objects, rejecting sources fully off-detector")
 
+    foreoptics_ref = reference_files.get("foreoptics")
+    if foreoptics_ref in (None, "", "N/A"):
+        foreoptics_ref = None
     return _create_grism_bbox(
-        input_model, mmag_extract, wfss_extract_half_height, wavelength_range, nbright, source_ids
+        input_model,
+        mmag_extract,
+        wfss_extract_half_height,
+        wavelength_range,
+        nbright,
+        source_ids,
+        foreoptics_ref,
     )
 
 
@@ -474,11 +484,23 @@ def _create_grism_bbox(
     wavelength_range=None,
     nbright=None,
     source_ids=None,
+    foreoptics=None,
 ):
     log.debug(f"Extracting with wavelength_range {wavelength_range}")
 
-    # this contains the pure information from the catalog with no translations
-    skyobject_list = get_object_info(input_model.meta.source_catalog)
+    if foreoptics is None:
+        skyobject_list = get_object_info(input_model.meta.source_catalog)
+    else:
+        # prevent circular import
+        from jwst.wfss_contam.foreoptics import pre_reject_outside_pom
+
+        catalog = read_source_catalog(input_model.meta.source_catalog)
+        with dm.WFSSForeModel(foreoptics) as pom:
+            on_pom = pre_reject_outside_pom(
+                catalog, pom, input_model.meta.wcs.get_transform("world", "detector")
+            )
+        log.info(f"Sources on POM: {np.count_nonzero(on_pom)} of {len(catalog)}")
+        skyobject_list = get_object_info(catalog[on_pom])
 
     # get the imaging transform to record the center of the object in the image
     # here, image is in the imaging reference frame, before going through the
