@@ -26,7 +26,7 @@ def open_psf(psf_refname, slit_name):
 
     Parameters
     ----------
-    psf_refname : str
+    psf_refname : str or `~stdatamodels.jwst.datamodels.JwstDataModel`
         The name of the PSF reference file.
     slit_name : str or None
         The slit name for the data.
@@ -36,7 +36,7 @@ def open_psf(psf_refname, slit_name):
     psf_model : `~stdatamodels.jwst.datamodels.SpecPsfModel`
         Returns the EPSF model.
     """
-    if not Path(psf_refname).exists():
+    if not isinstance(psf_refname, datamodels.JwstDataModel) and not Path(psf_refname).exists():
         raise FileNotFoundError(f"PSF reference file {psf_refname} does not exist")
     with datamodels.open(psf_refname) as psf_model:
         return_data = True
