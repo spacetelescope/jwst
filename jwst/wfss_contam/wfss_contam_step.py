@@ -1,5 +1,6 @@
 import logging
 import warnings
+from contextlib import nullcontext
 
 from stdatamodels.jwst import datamodels
 
@@ -33,7 +34,7 @@ class WfssContamStep(Step):
         pdt_wl_oversample = float(default=None)  # Oversampling factor for the trace lookup table's wavelength grid; None matches the grid specified by wl_oversample
     """  # noqa: E501
 
-    reference_file_types = ["photom", "wavelengthrange", "foreoptics"]
+    reference_file_types = ["photom", "wavelengthrange", "fore"]
 
     def process(self, input_data):
         """
@@ -71,16 +72,24 @@ class WfssContamStep(Step):
         log.info(f"Using PHOTOM reference file {photom_ref}")
 
         # Get the fore-optics reference file
-        foremodel_ref = self.get_reference_file(output_model, "foreoptics")
-        log.info(f"Using FOREOPTICS reference file {foremodel_ref}")
+        foremodel_ref = self.get_reference_file(output_model, "fore")
+        if foremodel_ref in ("N/A", "", None):
+            foremodel_ref = None
+        if foremodel_ref is not None:
+            log.info(f"Using FOREOPTICS reference file {foremodel_ref}")
 
         # Get requested orders
         orders = [int(o) for o in self.orders] if self.orders else None
 
+        foreoptics_context = (
+            datamodels.WFSSForeModel(foremodel_ref)
+            if foremodel_ref is not None
+            else nullcontext(None)
+        )
         with (
             datamodels.WavelengthrangeModel(waverange_ref) as waverange_model,
             datamodels.open(photom_ref) as photom_model,
-            datamodels.WFSSForeModel(foremodel_ref) as foreoptics_model,
+            foreoptics_context as foreoptics_model,
         ):
             result, simul = wfss_contam.contam_corr(
                 output_model,

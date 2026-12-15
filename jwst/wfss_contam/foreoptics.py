@@ -88,28 +88,4 @@ def pre_reject_outside_pom(source_catalog, foreoptics_model, sky_to_detector):
         | np.all(y < y_min, axis=1)
         | np.all(y > y_max, axis=1)
     )
-
-    # # plot the mask and the source corners, with the source corners subject to xstart and ystart
-    # # Show the sources that were rejected (outside the POM) in a different color
-    # import matplotlib.pyplot as plt
-    # from matplotlib.patches import Rectangle
-
-    # fig, ax = plt.subplots(1, 1)
-    # ax.imshow(mask, origin="lower")
-    # for source_idx in range(n_sources):
-    #     xmin, xmax = np.min(x[source_idx]), np.max(x[source_idx])
-    #     ymin, ymax = np.min(y[source_idx]), np.max(y[source_idx])
-    #     edgecolor = "red" if outside_pom[source_idx] else "green"
-    #     ax.add_patch(
-    #         Rectangle(
-    #             (xmin + xstart, ymin + ystart),
-    #             xmax - xmin,
-    #             ymax - ymin,
-    #             fill=False,
-    #             edgecolor=edgecolor,
-    #         )
-    #     )
-    # plt.show()
-    # plt.close(fig)
-
     return ~outside_pom
