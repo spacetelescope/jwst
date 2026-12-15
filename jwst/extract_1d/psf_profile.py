@@ -128,12 +128,11 @@ def _make_cutout_profile(
         xmap = xidx + extra_shift * psf_subpix
         ymap = yidx
 
-    sprofile = np.full(ymap.shape, np.nan)
+    sprofile = np.full(ymap.shape, 0.0)
     is_finite = np.isfinite(ymap) & np.isfinite(xmap)
     sprofile[is_finite] = ndimage.map_coordinates(
         psf_data, [ymap[is_finite], xmap[is_finite]], order=1
     )
-    _normalize_profile(sprofile, dispaxis)
 
     if nod_offset is None:
         return [sprofile]
@@ -144,11 +143,10 @@ def _make_cutout_profile(
     else:
         xmap += psf_subpix * nod_offset
 
-    nod_profile = np.full(ymap.shape, np.nan)
+    nod_profile = np.full(ymap.shape, 0.0)
     nod_profile[is_finite] = ndimage.map_coordinates(
         psf_data, [ymap[is_finite], xmap[is_finite]], order=1
     )
-    _normalize_profile(nod_profile, dispaxis)
 
     return [sprofile, nod_profile * -1]
 
@@ -440,6 +438,14 @@ def psf_profile(
 
         if median_profile:
             log.warning("Median profile parameter is ignored for PSF reference files.")
+
+        # There shouldn't be any negative data in PSF models, but ignore any present,
+        # just in case.
+        psf_data[psf_data < 0] = 0.0
+
+    # Normalize the PSF at each wavelength and scale to pixel size for flux conservation
+    _normalize_profile(psf_data, dispaxis)
+    psf_data *= psf_subpix
 
     # Get the nominal center of the cutout
     middle_disp, middle_xdisp, middle_wl = middle_from_wcs(wcs, bbox, dispaxis)
