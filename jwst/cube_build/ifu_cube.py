@@ -823,6 +823,7 @@ class IFUCubeData:
             self.coord_system,
             self.interpolation,
             self.weighting,
+            self.readnoise_weight,
             self.weight_power,
             self.rois,
             self.roiw,

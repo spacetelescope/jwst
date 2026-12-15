@@ -657,6 +657,7 @@ def setup_final_model(
     coord_system,
     interpolation,
     weighting,
+    readnoise_weight,
     weight_power,
     rois,
     roiw,
@@ -702,6 +703,11 @@ def setup_final_model(
     weighting : str
         Weighting scheme used during cube building, stored in
         ``cube_model.meta.ifu.weighting``.
+    readnoise_weight : int
+        Additional weighting by readnoise used during cube building, stored in
+        ``cube_model.meta.ifu.weighting``.
+        0: no additional readnoise weighting
+        1: add readnoise weighting in the drizzle process
     weight_power : float
         Power of the weighting function, stored in
         ``cube_model.meta.ifu.weight_power``.
@@ -832,6 +838,8 @@ def setup_final_model(
     cube_model.meta.ifu.dq_extension = "DQ"
     if spaxel_exposure_counter is not None:
         cube_model.meta.ifu.expcount_extension = "EXPCOUNT"
+    if weighting == "drizzle" and readnoise_weight == 1:
+        weighting = "rndrizzle"
     cube_model.meta.ifu.weighting = str(weighting)
     cube_model.meta.ifu.weight_power = weight_power
     cube_model.meta.ifu.slit_frac = slit_frac
@@ -843,7 +851,6 @@ def setup_final_model(
         cube_model.meta.ifu.weight_power = 0
         cube_model.meta.ifu.roi_wave = 0
         cube_model.meta.ifu.roi_spatial = 0
-        cube_model.meta.ifu.weighting = str(interpolation)
 
     if coord_system == "internal_cal":
         # stick in values of 0, otherwise it is NaN and

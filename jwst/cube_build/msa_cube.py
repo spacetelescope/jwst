@@ -426,8 +426,9 @@ class MSACubeData:
             None,  # instrument
             self.cube_wcs.rot_angle,
             self.coord_system,
-            "drizzle",
-            "drizzle",
+            "drizzle",  # interpolation (only drizzle allowed)
+            "drizzle",  # weighting (only drizzle allowed)
+            self.readnoise_weight,
             None,  # weight_power
             None,  # rois
             None,  # roiw
