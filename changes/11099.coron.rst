@@ -1,1 +1,0 @@
-Removed the Hlsp module from the coron module.
