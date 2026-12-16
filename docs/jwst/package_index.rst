@@ -30,7 +30,6 @@ Package Index
    gain_scale/index.rst
    group_scale/index.rst
    guider_cds/index.rst
-   hlsp/index.rst
    imprint/index.rst
    ipc/index.rst
    jump/index.rst
