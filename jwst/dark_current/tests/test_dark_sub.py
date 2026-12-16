@@ -81,17 +81,24 @@ def test_frame_averaging(setup_nrc_cube, readpatt, ngroups, nframes, groupgap, n
     data, dark = setup_nrc_cube(readpatt, ngroups, nframes, groupgap, nrows, ncols)
     dark.data[:, 10, 10] = np.arange(NGROUPS_DARK)
     avg_dark = average_dark_frames(dark, ngroups, nframes, groupgap)
+
     assert isinstance(avg_dark, DarkModel)
+
     total_frames = nframes * ngroups + groupgap * (ngroups - 1)
     starts = np.arange(0, total_frames, nframes + groupgap)
     manual_avg = np.zeros(ngroups, dtype=np.float32)
+
     for group, start in enumerate(starts):
         with np.errstate(divide="ignore", invalid="ignore"), warnings.catch_warnings():
             warnings.filterwarnings(
                 "ignore", category=RuntimeWarning, message="Mean of empty slice"
             )
             manual_avg[group] = np.mean(dark.data[start : start + nframes, 10, 10])
+
+    # Check the pipeline averaging equals manual averaging
     assert_allclose(manual_avg, avg_dark.data[:, 10, 10], rtol=1e-5)
+
+    # Check that meta data gets properly updated
     assert avg_dark.meta.exposure.nframes == nframes
     assert avg_dark.meta.exposure.ngroups == ngroups
     assert avg_dark.meta.exposure.groupgap == groupgap
@@ -103,13 +110,22 @@ def test_sub_by_frame(make_rampmodel, make_darkmodel):
     dm_ramp = make_rampmodel(1, ngroups, ysize, xsize)
     dm_ramp.meta.exposure.nframes = 1
     dm_ramp.meta.exposure.groupgap = 0
+
+    # Create input data for step
     for i in range(ngroups - 1):
         dm_ramp.data[0, i] = i
+
+    # Create dark reference file model with more frames than science data
     dark = make_darkmodel(15, ysize, xsize)
     for i in range(14):
         dark.data[0, i] = i * 0.1
+
     outfile, avg_dark = do_correction(dm_ramp, dark)
+
     assert isinstance(outfile, RampModel)
+
+    # Check output data file is equal to the difference found when
+    # subtracting ref file from sci file
     np.testing.assert_array_equal(
         np.squeeze(outfile.data),
         dm_ramp.data[0] - dark.data[0, :ngroups],
@@ -122,13 +138,21 @@ def test_nan(make_rampmodel, make_darkmodel):
     dm_ramp = make_rampmodel(1, 10, 200, 200)
     dm_ramp.meta.exposure.nframes = 1
     dm_ramp.meta.exposure.groupgap = 0
+
+    # Create input data for step
     for i in range(9):
         dm_ramp.data[0, i] = i
     dark = make_darkmodel(15, 200, 200)
+
+    # Create dark reference file model with more frames than science data
     for i in range(14):
         dark.data[0, i] = i * 0.1
+
+    # Set NaN in dark file
     dark.data[0, 5, 100, 100] = np.nan
     outfile, avg_dark = do_correction(dm_ramp, dark)
+
+    # Check that the NaN dark reference pixel was set to 0 (nothing subtracted)
     assert outfile.data[0, 5, 100, 100] == 5.0
 
 
@@ -137,8 +161,12 @@ def test_dq_combine(make_rampmodel, make_darkmodel):
     dm_ramp = make_rampmodel(1, 5, 200, 200)
     dm_ramp.meta.exposure.nframes = 1
     dm_ramp.meta.exposure.groupgap = 0
+
+    # Create input data for step
     for i in range(1, 4):
         dm_ramp.data[0, i] = i
+
+    # Set DQ flags in science pixel DQ and reference DQ
     dark = make_darkmodel(7, 200, 200)
     jump_det = dqflags.pixel["JUMP_DET"]
     saturated = dqflags.pixel["SATURATED"]
@@ -147,7 +175,10 @@ def test_dq_combine(make_rampmodel, make_darkmodel):
     dm_ramp.pixeldq[50, 51] = saturated
     dark.dq[0, 0, 50, 50] = do_not_use
     dark.dq[0, 0, 50, 51] = do_not_use
+
     outfile, avg_dark = do_correction(dm_ramp, dark)
+
+    # Check DQ flags are correctly added
     assert outfile.pixeldq[50, 50] == np.bitwise_or(jump_det, do_not_use)
     assert outfile.pixeldq[50, 51] == np.bitwise_or(saturated, do_not_use)
 
@@ -157,13 +188,21 @@ def test_2_int(make_rampmodel, make_darkmodel):
     dm_ramp = make_rampmodel(2, 10, 200, 200)
     dm_ramp.meta.exposure.nframes = 1
     dm_ramp.meta.exposure.groupgap = 0
+
+    # Create input data for step
     for i in range(9):
         dm_ramp.data[:, i] = i
+
+    # Create dark reference file model
     dark = make_darkmodel(15, 200, 200)
     for i in range(14):
         dark.data[0, i] = i * 0.1
         dark.data[1, i] = i * 0.2
+
     outfile, avg_dark = do_correction(dm_ramp, dark)
+
+    # Check that the output data file is equal to the difference
+    # found when subtracting ref file from sci file
     np.testing.assert_array_equal(outfile.data[0], dm_ramp.data[0] - dark.data[0, :10])
     np.testing.assert_array_equal(outfile.data[1], dm_ramp.data[1] - dark.data[1, :10])
 
@@ -173,12 +212,20 @@ def test_frame_avg(make_rampmodel, make_darkmodel):
     dm_ramp = make_rampmodel(1, 5, 1024, 1032)
     dm_ramp.meta.exposure.nframes = 4
     dm_ramp.meta.exposure.groupgap = 0
+
+    # Create input data for step
     for i in range(4):
         dm_ramp.data[:, i] = i + 1
+
+    # Create dark reference file model
     dark = make_darkmodel(20, 1024, 1032)
     for i in range(19):
         dark.data[0, i] = i * 0.1
+
     outfile, avg_dark = do_correction(dm_ramp, dark)
+
+    # this will result in average values of 0.15, 0.55, 0.95, and 1.35
+    # these values are then subtracted from frame values of 1, 2, 3 and 4
     assert outfile.data[0, 0, 500, 500] == pytest.approx(0.85)
     assert outfile.data[0, 1, 500, 500] == pytest.approx(1.45)
     assert outfile.data[0, 2, 500, 500] == pytest.approx(2.05)
@@ -190,16 +237,27 @@ def test_basic_step(make_rampmodel, make_darkmodel):
     dm_ramp = make_rampmodel(1, 10, 200, 200)
     dm_ramp.meta.exposure.nframes = 1
     dm_ramp.meta.exposure.groupgap = 0
+
+    # Create input data for step
     for i in range(9):
         dm_ramp.data[0, i] = i
+
+    # Create dark reference file model
     dark = make_darkmodel(15, 200, 200)
     for i in range(14):
         dark.data[0, i] = i * 0.1
+
     output = DarkCurrentStep.call(dm_ramp, override_dark=dark)
+
     assert isinstance(output, RampModel)
     assert output.meta.cal_step.dark_sub == "COMPLETE"
+
+    # Check that output is not input
     assert output is not dm_ramp
     assert dm_ramp.meta.cal_step.dark_sub is None
+
+    # test that the output data file is equal to the difference
+    # found when subtracting ref file from sci file
     np.testing.assert_array_equal(np.squeeze(output.data), dm_ramp.data[0] - dark.data[0, :10])
 
 
@@ -208,12 +266,18 @@ def test_average_dark_current(make_rampmodel, make_darkmodel):
     dm_ramp = make_rampmodel(1, 10, 200, 200)
     dm_ramp.meta.exposure.nframes = 1
     dm_ramp.meta.exposure.groupgap = 0
+
+    # Create input data for step
     for i in range(9):
         dm_ramp.data[0, i] = i
+
+    # Create dark reference file model
     dark = make_darkmodel(15, 200, 200)
     for i in range(14):
         dark.data[0, i] = i * 0.1
+
     output = DarkCurrentStep.call(dm_ramp, override_dark=dark, average_dark_current=1.234)
+
     assert output.meta.cal_step.dark_sub == "COMPLETE"
     assert output.average_dark_current[199, 199] == pytest.approx(1.234)
 
@@ -222,6 +286,7 @@ def test_no_dark(make_rampmodel):
     """A missing reference skips the step without changing the input."""
     dm_ramp = make_rampmodel(1, 10, 200, 200)
     assert dm_ramp.meta.cal_step.dark_sub is None
+
     output = DarkCurrentStep.call(dm_ramp, override_dark="N/A")
     assert output is not dm_ramp
     assert dm_ramp.meta.cal_step.dark_sub is None
@@ -229,28 +294,47 @@ def test_no_dark(make_rampmodel):
 
 
 def test_dark_extrapolation(make_rampmodel, make_darkmodel, setup_nrc_cube):
-    """Extrapolate 4D MIRI and 3D NIRCam dark references in place."""
+    """
+    Extrapolate 4D MIRI and 3D NIRCam dark references in place.
+
+    Check that the dark is extrapolated when it has insufficient
+    frames to cover the science input.
+
+    MIRI uses multi-integration 4-D darks, while NIR instruments
+    use 3-D single-int darks. Extrapolation code branches depending
+    on dark shape, so test both.
+    """
     nints, ngroups, nrows, ncols = 2, 20, 1024, 1032
     dm_ramp = make_rampmodel(nints, ngroups, nrows, ncols)
     dm_ramp.meta.exposure.nframes = 1
     dm_ramp.meta.exposure.groupgap = 0
+
+    # Create input data for step
     for i in range(ngroups):
         dm_ramp.data[:, i] = i + 1
+
+    # Create dark reference file model
     dark = make_darkmodel(10, nrows, ncols)
     for i in range(10):
         dark.data[0, i] = i * 0.1
         dark.data[1, i] = i * 0.3
+
+    # apply correction (using _data so inputs are modified to be checked below)
     outfile, avg_dark = do_correction(dm_ramp, dark)
+
     assert_allclose(outfile.data[0, :, 500, 500], np.linspace(1.0, 18.1, ngroups), rtol=1e-5)
     assert_allclose(dark.data[0, :, 500, 500], np.linspace(0.0, 1.9, ngroups), rtol=1e-5)
     assert_allclose(outfile.data[1, :, 500, 500], np.linspace(1.0, 14.3, ngroups), rtol=1e-5)
     assert_allclose(dark.data[1, :, 500, 500], np.linspace(0.0, 5.7, ngroups), rtol=1e-5)
 
+    # Add ramp values to dark model data array
     nrc_ngroups = 40
     data, dark = setup_nrc_cube("rp", nrc_ngroups, nframes=1, groupgap=0, nrows=2048, ncols=2048)
     dark.data[:, 10, 10] = np.arange(NGROUPS_DARK) * 0.2
     data.data[:, :, 10, 10] = np.arange(1, nrc_ngroups + 1)
+
     outfile, avg_dark = do_correction(data, dark)
+
     assert_allclose(outfile.data[0, :, 10, 10], np.linspace(1, 32.2, nrc_ngroups), rtol=1e-5)
     assert_allclose(dark.data[:, 10, 10], np.linspace(0, 7.8, nrc_ngroups), rtol=1e-5)
 
