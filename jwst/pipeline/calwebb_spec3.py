@@ -201,10 +201,6 @@ class Spec3Pipeline(Pipeline):
             # and potentially also the slit name (for NIRSpec fixed-slit only).
             if isinstance(source, tuple):
                 source_id, result = source
-
-                if source_id != "1":
-                    continue
-
                 # NIRSpec fixed-slit data
                 if exptype == "NRS_FIXEDSLIT":
                     # Output file name is constructed using the source_id and the slit name

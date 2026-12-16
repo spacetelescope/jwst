@@ -436,7 +436,7 @@ def psf_profile(
         if median_profile:
             psf_data = medprof
 
-        # Take the PSF center at the middle dispersion location
+        # Take the PSF center from the median profile at the middle dispersion location
         if dispaxis == HORIZONTAL:
             psf_center_row = psf_center_row[int(np.round(middle_disp))]
         else:
