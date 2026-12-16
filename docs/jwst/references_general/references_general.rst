@@ -242,11 +242,11 @@ documentation on each reference file.
 +--------------------------------------------------+-------------------------------------------------------+
 | :ref:`FORE <fore_reffile>`                       | :ref:`assign_wcs <assign_wcs_step>` (NIRSpec)         |
 +                                                  +-------------------------------------------------------+
-|                                                  | :ref:`background <background_step>` (WFSS)            |
+|                                                  | :ref:`background <background_subtraction>` (WFSS)     |
 +                                                  +-------------------------------------------------------+
 |                                                  | :ref:`extract_2d <extract_2d_step>` (WFSS)            |
 +                                                  +-------------------------------------------------------+
-|                                                  | :ref: `wfss_contam <wfss_contam_step>` (WFSS)         |
+|                                                  | :ref:`wfss_contam <wfss_contam_step>` (WFSS)          |
 +--------------------------------------------------+-------------------------------------------------------+
 | :ref:`FPA <fpa_reffile>`                         | :ref:`assign_wcs <assign_wcs_step>`                   |
 +--------------------------------------------------+-------------------------------------------------------+
