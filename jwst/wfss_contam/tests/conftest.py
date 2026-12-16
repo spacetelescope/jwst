@@ -4,12 +4,53 @@ import numpy as np
 import pytest
 import stdatamodels.jwst.datamodels as dm
 from astropy.convolution import convolve
+from astropy.modeling.models import Gaussian2D
 from astropy.stats import sigma_clipped_stats
 from astropy.table import Table
-from photutils.datasets import make_100gaussians_image
 from photutils.segmentation import SourceFinder, make_2dgaussian_kernel
 
 from jwst.tests.niriss_rate_helpers import niriss_image_rate_model, niriss_wfss_rate_model
+
+
+def _make_gaussian_sources_image(shape=(300, 500), n_sources=10, seed=0):
+    """
+    Make an image of randomly placed 2D Gaussian sources.
+
+    The sources have fluxes between 500 and 1000 and standard deviations
+    between 1 and 5 pixels. They are on a constant background of 5, with
+    no noise.
+
+    Parameters
+    ----------
+    shape : tuple of int, optional
+        The (ny, nx) shape of the image.
+    n_sources : int, optional
+        The number of sources.
+    seed : int, optional
+        The seed of the random number generator.
+
+    Returns
+    -------
+    np.ndarray
+        The 2-d image.
+    """
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[: shape[0], : shape[1]]
+    data = np.full(shape, 5.0)
+    for _ in range(n_sources):
+        flux = rng.uniform(500, 1000)
+        x_stddev = rng.uniform(1, 5)
+        y_stddev = rng.uniform(1, 5)
+        model = Gaussian2D(
+            amplitude=flux / (2 * np.pi * x_stddev * y_stddev),
+            x_mean=rng.uniform(0, shape[1]),
+            y_mean=rng.uniform(0, shape[0]),
+            x_stddev=x_stddev,
+            y_stddev=y_stddev,
+            theta=rng.uniform(0, np.pi),
+        )
+        data += model(xx, yy)
+    return data
 
 
 @pytest.fixture(scope="module")
@@ -22,7 +63,7 @@ def direct_image():
     np.ndarray
         Mock 2-d direct image data.
     """
-    data = make_100gaussians_image(noise=False)
+    data = _make_gaussian_sources_image()
     kernel = make_2dgaussian_kernel(3, size=5)
     data = convolve(data, kernel)
     return data
