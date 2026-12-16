@@ -1148,17 +1148,18 @@ def test_define_aperture_optimal(mock_miri_lrs_fs, extract_defaults, psf_referen
     assert bg_profile is None
     assert nod_profile is None
 
-    # profile is normalized along cross-dispersion
-    assert_allclose(np.sum(profile, axis=1), 1.0)
-
     # trace is centered on 24.0, near the center of the slit,
     # and the psf data has the same size as the array (50x50),
     # so most of the psf is included
     npix = 49
     assert_equal(np.sum(profile != 0, axis=1), npix)
 
+    # input profile is normalized along cross-dispersion,
+    # so each pixel has value 1/50.  Sum of the shifted profile is 49/50.
+    assert_allclose(np.sum(profile, axis=1), npix / 50)
+
     # psf is uniform when in range, 0 otherwise
-    assert_allclose(profile[:, :npix], 1 / npix)
+    assert_allclose(profile[:, :npix], 1 / 50)
     assert_allclose(profile[:, npix:], 0.0)
 
 
@@ -1196,24 +1197,25 @@ def test_define_aperture_optimal_with_nod(
     assert bg_profile is None
     assert nod_profile is not None
 
-    # profiles are normalized along cross-dispersion,
-    # nod profile is negative
-    assert_allclose(np.sum(profile, axis=1), 1.0)
-    assert_allclose(np.sum(nod_profile, axis=1), -1.0)
+    # Input PSF is normalized along cross-dispersion
+    # Each shifted profile has roughly half the total
+    # flux; the nod profile is negative.
+    npix = 26
+    assert_allclose(np.sum(profile, axis=1), npix / 50)
+    assert_allclose(np.sum(nod_profile, axis=1), -npix / 50)
 
     # positive trace is centered on 1.0, negative trace on
     # 48.0, array size is 50.
-    npix = 26
     assert_equal(np.sum(profile != 0, axis=1), npix)
     assert_equal(np.sum(nod_profile != 0, axis=1), npix)
 
     # psf is uniform when in range, 0 otherwise
-    assert_allclose(profile[:, :npix], 1 / npix)
+    assert_allclose(profile[:, :npix], 1 / 50)
     assert_allclose(profile[:, npix:], 0.0)
 
     # nod profile is the same, but negative, and at the other
     # end of the array
-    assert_allclose(nod_profile[:, -npix:], -1 / npix)
+    assert_allclose(nod_profile[:, -npix:], -1 / 50)
     assert_allclose(nod_profile[:, :-npix], 0.0)
 
 
