@@ -1,1 +1,0 @@
-``Association.validate()`` and ``DMSBaseMixin.validate()`` now takes a new ``error_on_fail`` keyword to return ``False`` instead of raising exception (the default behavior) on validation failure.

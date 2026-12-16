@@ -1,1 +1,0 @@
-Pass saturated flags to ``cube_build`` C code and remove support for flagging holes in cube coverage.

@@ -1,1 +1,0 @@
-Stage 2 and 3 ``calwebb`` pipelines now can take Association objects as inputs. Previously, an Association must be passed in as JSON file.

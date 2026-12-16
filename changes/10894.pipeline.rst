@@ -1,1 +1,0 @@
-Set ``save_results`` to True by default for all stage 3 pipelines.
