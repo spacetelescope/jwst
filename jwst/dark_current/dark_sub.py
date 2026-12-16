@@ -171,19 +171,25 @@ def average_dark_frames_3d(dark_model, ngroups, nframes, groupgap):
     """
     source = dark_model.data
     data = np.zeros((ngroups, *source.shape[1:]), dtype=np.float32)
+
+    # Loop over the groups of the input science data, copying or
+    # averaging the dark frames to match the group structure
     start = 0
     for group in range(ngroups):
         end = start + nframes
         if nframes == 1:
+            # If only 1 frame, just copy the dark frames.
             log.debug("copy dark frame %d", start)
             data[group] = source[start]
         else:
+            # Otherwise generate new group by taking the mean of the SCI array nframes.
             log.debug("average dark frames %d to %d", start + 1, end)
             with warnings.catch_warnings():
                 warnings.filterwarnings("ignore", "Mean of empty slice", RuntimeWarning)
                 warnings.filterwarnings("ignore", "invalid value", RuntimeWarning)
                 data[group] = source[start:end].mean(axis=0)
         start = end + groupgap
+
     return _new_dark(dark_model, data, nframes, ngroups, groupgap)
 
 
@@ -214,14 +220,21 @@ def average_dark_frames_4d(dark_model, nints, ngroups, nframes, groupgap):
     source = dark_model.data
     dint = source.shape[0]
     data = np.zeros((dint, ngroups, *source.shape[2:]), dtype=np.float32)
+
+    # Loop over valid integrations in dark reference file
+    # Loop over the groups of the input science data, copying or
+    # averaging the dark frames to match the group structure
     for it in range(min(dint, nints)):
         start = 0
         for group in range(ngroups):
             end = start + nframes
             if nframes == 1:
+                # If there's only 1 frame per group, just copy the dark frames
                 log.debug("copy dark frame %d", start)
                 data[it, group] = source[it, start]
             else:
+                # Otherwise average nframes into a new group: take the mean of
+                # the SCI arrays and the quadratic sum of the ERR arrays.
                 log.debug("average dark frames %d to %d", start + 1, end)
                 data[it, group] = source[it, start:end].mean(axis=0)
             start = end + groupgap
@@ -250,29 +263,58 @@ def subtract_dark(science_model, dark_model):
     science = science_model.data
     dark = dark_model.data
     int_start = science_model.meta.exposure.integration_start
+
     if int_start is None:
         int_start = 1
+
     dark_nints = dark.shape[0] if dark.ndim == 4 else 1
     if dark.ndim == 4:
+        # MIRI dark reference file has a DQ plane for each integration,
+        # so we collapse the dark DQ planes into a single 2-D array
         darkdq = np.array(dark_model.dq[0, 0], copy=True)
         for i in range(1, dark_nints):
             darkdq = np.bitwise_or(darkdq, dark_model.dq[i, 0])
     else:
+        # All other instruments have a single 2D dark DQ array
         darkdq = dark_model.dq
+
     output.pixeldq = np.bitwise_or(science_model.pixeldq, darkdq)
+
+    # Loop over all integrations in input science data
     for i in range(science.shape[0]):
         if dark.ndim == 4:
+            # MIRI data
+            # Apply the first dark_nints-1 integrations from the dark ref file
+            # to the first few science integrations. There's an additional
+            # check of the starting integration number in case the science
+            # data are segmented.
+            #
+            # else
+            #
+            # For science integrations beyond the number of
+            # dark integrations, use the last dark integration
             dark_sci = dark[i] if i < dark_nints and int_start == 1 else dark[-1]
         else:
+            # Use single-integration dark data
             dark_sci = dark
+
         for j in range(science.shape[1]):
+            # subtract the dark from the science data
             output.data[i, j] = science[i, j] - dark_sci[j]
+
     return output
 
 
 def extrapolate_dark(dark_model, ngroups):
     """
     Extend a 3D or 4D dark reference in place by ``ngroups``.
+
+    Extrapolate a dark data array to cover the specified additional
+    number of groups.
+
+    Modifies the dark_data input in-place; dark_data.data may be
+    4-dimensional, as MIRI uses multi-integration darks, or
+    3-dimensional single integration darks for NIR instruments.
 
     Parameters
     ----------
@@ -284,16 +326,33 @@ def extrapolate_dark(dark_model, ngroups):
     """
 
     def _extrapolate_int(arr, count):
+        """
+        Extrapolate using rate derived from difference of last two groups.
+
+        Parameters
+        ----------
+        arr : ndarray
+            Dark array to extrapolate.
+        count : int
+            The number of groups to add to the dark array's ngroups.
+
+        Returns
+        -------
+        arr : ndarray
+            Extrapolated array.
+        """
         rate = arr[-1] - arr[-2]
         extra = np.arange(1, count + 1).reshape(-1, 1, 1) * rate + arr[-1]
         return np.concatenate((arr, extra))
 
     if ngroups <= 0:
         return
+
     data = dark_model.data
     if data.ndim == 4:
         result = np.stack([_extrapolate_int(integration, ngroups) for integration in data])
     else:
         result = _extrapolate_int(data, ngroups)
+
     dark_model.data = result
     dark_model.meta.exposure.ngroups += ngroups

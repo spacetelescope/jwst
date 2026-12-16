@@ -59,7 +59,12 @@ class DarkCurrentStep(Step):
             dark_type = datamodels.DarkModel
 
         with dark_type(dark_name) as dark_model:
+            # Store user-defined average_dark_current in model, if provided
+            # A user-defined value will take precedence over any value present
+            # in dark reference file
             self.set_average_dark_current(result, dark_model)
+
+            # Do correction
             out_ramp, processed_dark = dark_sub.do_correction(result, dark_model, dark_output)
             if processed_dark is not None and dark_output is not None:
                 save_dark_data_as_dark_model(processed_dark, dark_output)
