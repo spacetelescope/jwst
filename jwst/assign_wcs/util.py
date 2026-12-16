@@ -318,9 +318,11 @@ def create_grism_bbox(
         Data model which holds the grism image
     reference_files : dict, optional
         Dictionary of reference file names. If a foreoptics reference is supplied,
-        sources fully outside its POM bounds are excluded.
-        If `None`, ``wavelength_range`` must be supplied to specify
-        the orders and corresponding wavelength ranges to be used in extraction.
+        sources fully outside its POM bounds are excluded; otherwise no POM
+        filtering is applied. If the wavelengthrange reference is missing,
+        ``wavelength_range`` must be supplied to specify the orders and
+        corresponding wavelength ranges to be used in extraction.
+        Missing references may be omitted or set to `None`, ``""``, or ``"N/A"``.
     mmag_extract : float, optional
         The faintest magnitude to extract from the catalog.
     extract_orders : list, optional
@@ -381,20 +383,25 @@ def create_grism_bbox(
         )
 
     if reference_files is None:
+        reference_files = {}
+    wavelengthrange_ref = reference_files.get("wavelengthrange")
+    if wavelengthrange_ref in (None, "", "N/A"):
         # Get the list of extract_orders and lmin, lmax from wavelength_range.
         if wavelength_range is None:
-            message = "If reference files are not supplied, ``wavelength_range`` must be provided."
+            message = (
+                "If the wavelengthrange reference file is not supplied, "
+                "``wavelength_range`` must be provided."
+            )
             raise TypeError(message)
     else:
         # Get the list of extract_orders and lmin, lmax from the ``wavelengthrange`` reference file.
-        with dm.WavelengthrangeModel(reference_files["wavelengthrange"]) as f:
+        with dm.WavelengthrangeModel(wavelengthrange_ref) as f:
             if "WFSS" not in f.meta.exposure.type:
                 err_text = "Wavelengthrange reference file not for WFSS"
                 log.error(err_text)
                 raise ValueError(err_text)
             ref_extract_orders = f.extract_orders
             if extract_orders is None:
-                # ref_extract_orders = extract_orders
                 extract_orders = [x[1] for x in ref_extract_orders if x[0] == filter_name].pop()
 
             wavelength_range = f.get_wfss_wavelength_range(filter_name, extract_orders)
