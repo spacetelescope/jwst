@@ -4,7 +4,10 @@ import sysconfig
 import numpy as np
 from setuptools import Extension, setup
 
-GIL_ENABLED_PYTHON = sysconfig.get_config_var("Py_GIL_DISABLED") != 1
+BEFORE_PYTHON_315 = sys.version_info < (3, 15, 0, "final", 0)
+WITH_LIMITED_API = sys.version_info >= (3, 12, 0, "final", 0) and not (
+    BEFORE_PYTHON_315 and bool(sysconfig.get_config_var("Py_GIL_DISABLED"))
+)
 
 
 cfg = {
@@ -12,15 +15,22 @@ cfg = {
     "define_macros": [("NUMPY", "1")],
     "libraries": [],
     "extra_compile_args": [],
-    "py_limited_api": GIL_ENABLED_PYTHON,
 }
-
-if GIL_ENABLED_PYTHON:
-    cfg["define_macros"].append(("Py_LIMITED_API", "0x030C0000"))  # PY_VERSION_HEX for 3.12
-
 SETUPTOOLS_OPTIONS = {}
-if GIL_ENABLED_PYTHON:
-    SETUPTOOLS_OPTIONS["bdist_wheel"] = {"py_limited_api": "cp312"}
+
+if WITH_LIMITED_API:
+    cfg["define_macros"].append(
+        (
+            "Py_LIMITED_API",
+            0x030C0000  # PY_VERSION_HEX for 3.12
+            if BEFORE_PYTHON_315
+            else 0x030F0000,  # PY_VERSION_HEX for 3.15
+        )
+    )
+    cfg["py_limited_api"] = True
+    SETUPTOOLS_OPTIONS["bdist_wheel"] = {
+        "py_limited_api": "cp312" if BEFORE_PYTHON_315 else "cp315"
+    }
 
 if sys.platform == "win32":
     cfg["define_macros"].extend(

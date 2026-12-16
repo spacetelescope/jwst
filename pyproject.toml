@@ -104,13 +104,18 @@ requires = [
     "setuptools>=61.2",
     "setuptools_scm[toml]>=3.4",
     "wheel",
-    "numpy>=2.4.1",
+    "numpy>=2.5",
 ]
 build-backend = "setuptools.build_meta"
 
 [tool.cibuildwheel]
-build = "cp312-*"  # build for CPython 3.12 Stable API
-skip = ["cp3*t-*"]  # explicitly skip free-threaded builds
+# because Stable ABI3 and Stable ABI3t were released staggered,
+# we need to build for three versions of Python here;
+build = [
+    "cp312-*", # ABI3, covers Pythons 3.12, 3.13, and 3.14
+    "cp314t-*", # specific to 3.14t
+    "cp315t-*", # ABI3t, covers Pythons 3.15, 3.15t, and all future Python versions
+]
 test-command = 'python -c "from jwst.lib import winclip; from jwst.cube_build import cube_match_internal, cube_match_sky_pointcloud, cube_match_sky_driz, blot_median; from jwst.straylight import calc_xart"'
 
 [tool.cibuildwheel.macos]
