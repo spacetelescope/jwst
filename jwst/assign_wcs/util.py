@@ -421,7 +421,7 @@ def create_grism_bbox(
     log.info(f"Getting objects from {input_model.meta.source_catalog}")
     log.info("Creating bounding boxes for grism objects, rejecting sources fully off-detector")
 
-    foreoptics_ref = reference_files.get("foreoptics")
+    foreoptics_ref = reference_files.get("fore")
     if foreoptics_ref in (None, "", "N/A"):
         foreoptics_ref = None
     return _create_grism_bbox(

@@ -10,6 +10,7 @@ from photutils.datasets import make_100gaussians_image
 from photutils.segmentation import SourceFinder, make_2dgaussian_kernel
 
 from jwst.tests.niriss_rate_helpers import niriss_image_rate_model, niriss_wfss_rate_model
+from jwst.wfss_contam.tests import helpers
 
 
 @pytest.fixture(scope="module")
@@ -308,10 +309,6 @@ def foreoptics_ref_model():
     `~stdatamodels.jwst.datamodels.WFSSForeModel`
         Fore-optics reference model.
     """
-    pom = dm.WFSSForeModel()
-    pom.meta.xstart = 50
-    pom.meta.ystart = 0
-    pom.mask = np.zeros((300, 600))
-    pom.mask[100:-100, 100:-100] = 1
-    yield pom
-    pom.close()
+    model = helpers.foreoptics_ref_model_func()
+    yield model
+    model.close()

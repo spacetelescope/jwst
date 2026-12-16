@@ -30,6 +30,7 @@ from jwst.extract_2d.grisms import (
     extract_tso_object,
     radec_to_source_ids,
 )
+from jwst.wfss_contam.tests.helpers import foreoptics_ref_model_func
 
 # Allowed settings for nircam
 tsgrism_filters = ["F277W", "F444W", "F322W2", "F356W"]
@@ -648,6 +649,24 @@ def test_wfss_extract_missing_wavelength_range(reference_files):
         model.meta.instrument.name = "NIRCAM"
         with pytest.raises(TypeError, match="``wavelength_range`` must be provided"):
             create_grism_bbox(model, reference_files=reference_files)
+
+
+def test_wfss_extract_foreoptics(tmp_path):
+    """Test WFSS extraction with a foreoptics reference model."""
+    imwcs, refs = setup_image_cat()
+
+    # make mock foreoptics model that masks some of the sources, and save to file
+    fore_model = foreoptics_ref_model_func(shape=(2040, 2040), pad=300)
+    fore_model.save(tmp_path / "foreoptics.fits")
+    fore_model.close()
+    refs["fore"] = tmp_path / "foreoptics.fits"
+
+    test_boxes = create_grism_bbox(
+        imwcs,
+        reference_files=refs,
+        mmag_extract=99.0,
+    )
+    assert len(test_boxes) == 2
 
 
 def test_output_is_not_input_wfss():
