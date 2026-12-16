@@ -471,7 +471,7 @@ class TestBuildMsaCube:
         assert args[9] == "skyalign"
         assert args[10] == "drizzle"
         assert args[11] == "drizzle"
-        assert args[16] == 0.7  # slit_frac
+        assert args[17] == 0.7  # slit_frac
 
     def test_readnoise_weight_passed_to_driz(self, fake_driz, capture_final_model):
         """The readnoise_weight setting is passed to the drizzle routine."""

@@ -415,6 +415,9 @@ class MSACubeData:
         )
 
         model_ref = self.source["slit_models"][0]
+        # TODO - to make setup_final_model for for MSA and IFU data it has a number
+        # of NONE values for MSA data. Is there a better way to do this ?
+
         final_cube = cube_lib.setup_final_model(
             model_ref,
             self.cube_wcs,

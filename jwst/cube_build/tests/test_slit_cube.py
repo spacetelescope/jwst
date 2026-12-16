@@ -288,6 +288,7 @@ class TestOutputExposureCount:
         ntot = self.NAXIS1 * self.NAXIS2 * self.NAXIS3
         model_ref = _make_model().exposures[0]
         model_ref.meta.instrument.name = "NIRSPEC"
+        readnoise_weight = 0
         return cube_lib.setup_final_model(
             model_ref,
             cube_wcs,
@@ -301,6 +302,7 @@ class TestOutputExposureCount:
             "skyalign",
             "drizzle",
             "drizzle",
+            readnoise_weight,
             None,  # weight_power
             None,  # rois
             None,  # roiw
@@ -385,6 +387,7 @@ def fake_msacube(monkeypatch):
             captured["build_called"] = True
             wcs = _small_cube_wcs()  # always build a small cube
             ntot = wcs.naxis1 * wcs.naxis2 * wcs.naxis3
+            readnoise_weight = 0
             return cube_lib.setup_final_model(
                 self.source["slit_models"][0],
                 wcs,
@@ -398,6 +401,7 @@ def fake_msacube(monkeypatch):
                 "skyalign",
                 "drizzle",
                 "drizzle",
+                readnoise_weight,
                 None,
                 None,
                 None,
