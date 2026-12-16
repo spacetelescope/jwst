@@ -29,12 +29,12 @@ dependencies = [
     "requests>=2.32.3",
     "scikit-image>=0.23.1",
     "scipy>=1.18.0",
-    "stdatamodels>=6.1.0,<6.2",
+    "stdatamodels>=6.1.1,<6.2",
     "stcal>=1.22.0,<2",
     "stpipe>=2.0.0,<3",
     "synphot>=1.6",
     "tweakwcs>=0.9.3,<0.11",
-    "packaging>=23.0",
+    "packaging>=24.0",
     "importlib-metadata>=4.11.4",
     "jsonschema>=4.8",
 ]
@@ -110,7 +110,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.cibuildwheel]
 build = "cp3*"
-skip = ["cp3*t-*"]  # explicitly skip free-threaded builds
+skip = ["cp3*t-*"] # explicitly skip free-threaded builds
 test-command = 'python -c "from jwst.lib import winclip; from jwst.cube_build import cube_match_internal, cube_match_sky_pointcloud, cube_match_sky_driz, blot_median; from jwst.straylight import calc_xart"'
 
 [tool.cibuildwheel.macos]
