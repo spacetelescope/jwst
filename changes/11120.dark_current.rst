@@ -1,0 +1,2 @@
+Removed the usage of ``DarkData`` and ``ScienceData`` classes, relying solely on ``stadatamodels.jwst`` data
+models.
