@@ -244,6 +244,12 @@ def _median_profile_from_trace(psf_data, alpha, dispaxis):
     -------
     median_profile : ndarray
         2D array
+    center_col : ndarray or None
+        Column the profile is centered on at each row (peak of median profile).
+        None if dispersion axis is horizontal.
+    center_row : ndarray or None
+        Row the profile is centered on at each column (peak of median profile).
+        None if dispersion axis is vertical
     """
     # Collapse the trace along wavelengths, inverting the dispersion direction if needed
     if dispaxis == HORIZONTAL:
@@ -274,7 +280,15 @@ def _median_profile_from_trace(psf_data, alpha, dispaxis):
     is_finite = np.isfinite(alpha_idx)
     median_profile[is_finite] = ndimage.map_coordinates(medprof, [alpha_idx[is_finite]], order=1)
 
-    return median_profile
+    # Peak of profile at each wavelength
+    if dispaxis == HORIZONTAL:
+        center_col = None
+        center_row = np.nanargmax(median_profile, axis=0)
+    else:
+        center_col = np.nanargmax(median_profile, axis=1)
+        center_row = None
+
+    return median_profile, center_col, center_row
 
 
 def psf_profile(
@@ -376,6 +390,9 @@ def psf_profile(
     cutout_shape = cutout.shape
     _y, _x = np.mgrid[: cutout_shape[0], : cutout_shape[1]]
 
+    # Get the nominal center of the cutout
+    middle_disp, middle_xdisp, middle_wl = middle_from_wcs(wcs, bbox, dispaxis)
+
     # Read in reference file or trace model
     if use_trace_model:
         if getattr(input_model, "trace_model", None) is None:
@@ -397,25 +414,33 @@ def psf_profile(
                 f"PSF file {psf_ref_name} could not be read as SpecPsfModel or "
                 f"interpreted as a trace model matching the data."
             )
+
         # Trace model PSF: matches input data shape and size
         psf_data = psf_model[y0:y1, x0:x1]
         psf_subpix = 1.0
-        psf_center_row = None
-        psf_center_col = None
         wave_idx = None
 
-        if median_profile:
-            # Median profile needs to be collapsed along spatial coordinates:
-            # get slit coordinates for the cutout array
-            if exp_type.startswith("MIR"):
-                alpha, _, _ = wcs.transform(wcs.available_frames[0], "alpha_beta", _x + x0, _y + y0)
-            elif exp_type.startswith("NRS"):
-                _, alpha, _ = wcs.transform(wcs.available_frames[0], "slit_frame", _x + x0, _y + y0)
-            else:
-                raise ValueError("Unsupported exposure type")
+        # Make a median profile by collapsing along spatial coordinates:
+        # needs slit coordinates for the cutout array
+        if exp_type.startswith("MIR"):
+            alpha, _, _ = wcs.transform(wcs.available_frames[0], "alpha_beta", _x + x0, _y + y0)
+        elif exp_type.startswith("NRS"):
+            _, alpha, _ = wcs.transform(wcs.available_frames[0], "slit_frame", _x + x0, _y + y0)
+        else:
+            raise ValueError("Unsupported exposure type")
+        medprof, psf_center_col, psf_center_row = _median_profile_from_trace(
+            psf_data, alpha, dispaxis
+        )
 
-            # Replace the psf data with the median profile, mapped onto the array
-            psf_data = _median_profile_from_trace(psf_data, alpha, dispaxis)
+        # If desired, replace the psf data with the median profile, mapped onto the array
+        if median_profile:
+            psf_data = medprof
+
+        # Take the PSF center at the middle dispersion location
+        if dispaxis == HORIZONTAL:
+            psf_center_row = psf_center_row[int(np.round(middle_disp))]
+        else:
+            psf_center_col = psf_center_col[int(np.round(middle_disp))]
 
     else:
         # Reference file PSF: 1D wavelengths, typically oversampled
@@ -447,9 +472,6 @@ def psf_profile(
     _normalize_profile(psf_data, dispaxis)
     psf_data *= psf_subpix
 
-    # Get the nominal center of the cutout
-    middle_disp, middle_xdisp, middle_wl = middle_from_wcs(wcs, bbox, dispaxis)
-
     if trace is None:
         # Don't try to model a negative pair if we don't have a trace to start
         if model_nod_pair:
@@ -471,6 +493,11 @@ def psf_profile(
     else:
         # Nominal location from the middle dispersion point
         location = trace[int(np.round(middle_disp))]
+
+    # For trace model style PSF, the trace shape is encoded in psf data:
+    # set the additional trace to a flat array at the source location.
+    if wave_idx is None:
+        trace[:] = location
 
     # Trim the trace to the data cutout
     if dispaxis == HORIZONTAL:
@@ -502,13 +529,15 @@ def psf_profile(
 
     # Scale the trace location to the subsampled psf and
     # add the wavelength and spatial shifts to the coordinates to map to
-    psf_location = trace - bbox[0][0]
-    if dispaxis == HORIZONTAL and psf_center_row is not None:
-        psf_shift = psf_center_row - (psf_location * psf_subpix)
-    elif dispaxis == VERTICAL and psf_center_col is not None:
-        psf_shift = psf_center_col - (psf_location * psf_subpix)
+    if use_trace_model:
+        # No shift needed: the trace model should match the location closely
+        psf_shift = np.zeros_like(trace)
     else:
-        psf_shift = np.zeros_like(psf_location)
+        psf_location = trace - bbox[0][0]
+        if dispaxis == HORIZONTAL:
+            psf_shift = psf_center_row - (psf_location * psf_subpix)
+        else:
+            psf_shift = psf_center_col - (psf_location * psf_subpix)
 
     if dispaxis == HORIZONTAL:
         if wave_idx is not None:
