@@ -11,7 +11,6 @@ from jwst.associations.lib.dms_base import (
     Constraint_TargetAcq,
     Constraint_TSO,
     DMSAttrConstraint,
-    get_detector,
     nissoss_calibrated_filter,
     nrccoron_valid_detector,
     nrsfss_valid_detector,
@@ -24,9 +23,11 @@ from jwst.associations.lib.rules_level3_base import (
     AsnMixin_Coronagraphy,
     AsnMixin_Science,
     AsnMixin_Spectrum,
+    AsnMixin_TSO3NRCGRISM,
     Constraint_IFU,
     Constraint_Image,
     Constraint_MSA,
+    Constraint_NrcTS,
     Constraint_Optical_Path,
     Constraint_Target,
     DMS_Level3_Base,
@@ -857,9 +858,9 @@ class Asn_Lv3SpectralTarget(AsnMixin_Spectrum):
 
 
 @RegistryMarker.rule
-class Asn_Lv3TSO(AsnMixin_Science):
+class Asn_Lv3TSO_NrcGrism(AsnMixin_Science, AsnMixin_TSO3NRCGRISM):
     """
-    Level 3 Time-Series Association.
+    Level 3 Time-Series Association only for nrc_tsgrism.
 
     Characteristics:
 
@@ -868,48 +869,14 @@ class Asn_Lv3TSO(AsnMixin_Science):
     """
 
     def __init__(self, *args, **kwargs):
-        # Exclude IFU exposures; IFU data is not processed through TSO3.
-        not_ifu = Constraint([Constraint_IFU()], reduce=Constraint.notany)
-
-        # Exclude NIRCam TSO grism engineering modes: CLEAR pupil or module B long detector.
+        # Exclude NIRCam TSO grism engineering modes: CLEAR pupil.
         # Also excludes DHS exposures through subarray and pupil constraints.
         not_nrc_tsgrism_invalid = Constraint(
             [
-                Constraint(
-                    [
-                        DMSAttrConstraint(
-                            name="restricted_grism",
-                            sources=["exp_type"],
-                            value="nrc_tsgrism",
-                        ),
-                        DMSAttrConstraint(
-                            name="grism_clear",
-                            sources=["pupil"],
-                            value="clear|gdhs0|gdhs60",
-                        ),
-                    ]
+                DMSAttrConstraint(
+                    name="grism_clear", sources=["pupil"], value="clear|gdhs0|gdhs60"
                 ),
-                Constraint(
-                    [
-                        DMSAttrConstraint(
-                            name="restricted_ts", sources=["exp_type"], value="nrc_tsgrism"
-                        ),
-                        # Next 2 rules are to prevent simultaneous extraction of 2
-                        # locations for NRC grism tso3
-                        DMSAttrConstraint(
-                            name="filters_nrca1",
-                            sources=["filter"],
-                            value=["F444W"],
-                            onlyif=lambda item: get_detector(item) == "nrca1",
-                        ),
-                        DMSAttrConstraint(
-                            name="filters_nrca3",
-                            sources=["filter"],
-                            value=["F277W|F322W2|F356W"],
-                            onlyif=lambda item: get_detector(item) == "nrca3",
-                        ),
-                    ],
-                ),
+                DMSAttrConstraint(name="module", sources=["detector"], value="nrcblong"),
                 DMSAttrConstraint(
                     name="subarray",
                     sources=["subarray"],
@@ -922,6 +889,71 @@ class Asn_Lv3TSO(AsnMixin_Science):
             ],
             reduce=Constraint.notany,
         )
+
+        self.constraints = Constraint(
+            [
+                Constraint_Target(association=self),
+                Constraint_Optical_Path(),
+                Constraint_TSO(),
+                DMSAttrConstraint(
+                    name="exp_type",
+                    sources=["exp_type"],
+                    value="nrc_tsgrism",
+                ),
+                not_nrc_tsgrism_invalid,
+            ]
+        )
+
+        # Only valid if candidate type is 'observation'.
+        self.validity.update(
+            {"is_type_observation": {"validated": False, "check": self._validate_candidates}}
+        )
+
+        super(Asn_Lv3TSO_NrcGrism, self).__init__(*args, **kwargs)
+
+    def _init_hook(self, item):
+        """Post-check and pre-add initialization."""
+        self.data["asn_type"] = "tso3"
+        super(Asn_Lv3TSO_NrcGrism, self)._init_hook(item)
+
+    def _validate_candidates(self, _member):
+        """
+        Allow only observation-type candidates.
+
+        Parameters
+        ----------
+        _member : `~jwst.associations.lib.member.Member`
+            Member being added; ignored.
+
+        Returns
+        -------
+        bool
+            `True` if candidate type is observation, `False` otherwise.
+        """
+        # If a group candidate, reject.
+        if self.acid.type.lower() != "observation":
+            return False
+
+        return True
+
+
+@RegistryMarker.rule
+class Asn_Lv3TSO(AsnMixin_Science):
+    """
+    Level 3 Time-Series Association, except for nrc_ts data.
+
+    Characteristics:
+
+    - Association type: ``tso3``
+    - Pipeline: ``calwebb_tso3``
+    """
+
+    def __init__(self, *args, **kwargs):
+        # Exclude IFU exposures; IFU data is not processed through TSO3.
+        not_ifu = Constraint([Constraint_IFU()], reduce=Constraint.notany)
+
+        # Exclude all NRC TS data
+        not_nrc_tsgrism = Constraint([Constraint_NrcTS()], reduce=Constraint.notany)
 
         # Exclude NIRISS SOSS with a single integration or an uncalibrated filter.
         # For stripe subarrays, the integer in the subaray name describes the stripe width
@@ -1010,7 +1042,7 @@ class Asn_Lv3TSO(AsnMixin_Science):
                     sources=["exp_type"],
                 ),
                 not_ifu,
-                not_nrc_tsgrism_invalid,
+                not_nrc_tsgrism,
                 not_nis_soss_invalid,
                 not_nrs_brightobj_invalid,
             ]
