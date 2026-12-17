@@ -141,8 +141,6 @@ _calculated_suffixes = {
     "guider_cds",
     "guidercdsstep",
     "guiderpipeline",
-    "hlsp",
-    "hlspstep",
     "image2pipeline",
     "image3pipeline",
     "imprint_subtract",
