@@ -495,19 +495,29 @@ def _create_grism_bbox(
 ):
     log.debug(f"Extracting with wavelength_range {wavelength_range}")
 
-    if foreoptics is None:
-        skyobject_list = get_object_info(input_model.meta.source_catalog)
-    else:
+    catalog = read_source_catalog(input_model.meta.source_catalog)
+    if source_ids is not None:
+        selected_ids = np.atleast_1d(source_ids)
+        source_indices = [i for i, label in enumerate(catalog["label"]) if label in selected_ids]
+        catalog = catalog[source_indices]
+
+    magnitude_indices = [
+        i
+        for i, mag in enumerate(catalog["isophotal_abmag"])
+        if mag is not None and mag < mmag_extract
+    ]
+    catalog = catalog[magnitude_indices]
+
+    if foreoptics is not None and len(catalog) > 0:
         # prevent circular import
         from jwst.wfss_contam.foreoptics import pre_reject_outside_pom
 
-        catalog = read_source_catalog(input_model.meta.source_catalog)
         with dm.WFSSForeModel(foreoptics) as pom:
             on_pom = pre_reject_outside_pom(
                 catalog, pom, input_model.meta.wcs.get_transform("world", "detector")
             )
-        log.info(f"Sources on POM: {np.count_nonzero(on_pom)} of {len(catalog)}")
-        skyobject_list = get_object_info(catalog[on_pom])
+        catalog = catalog[on_pom]
+    filtered_objects = get_object_info(catalog)
 
     # get the imaging transform to record the center of the object in the image
     # here, image is in the imaging reference frame, before going through the
@@ -515,17 +525,6 @@ def _create_grism_bbox(
 
     sky_to_detector = input_model.meta.wcs.get_transform("world", "detector")
     sky_to_grism = input_model.meta.wcs.backward_transform
-
-    # Filter down to the objects of interest first, so that the WCS transforms
-    # below can each be evaluated once across all remaining sources rather than
-    # once per source in a loop.
-    filtered_objects = [
-        obj
-        for obj in skyobject_list
-        if obj.isophotal_abmag is not None
-        and obj.isophotal_abmag < mmag_extract
-        and (source_ids is None or obj.label in np.atleast_1d(source_ids))
-    ]
 
     grism_objects = []  # the return list of GrismObjects
     if len(filtered_objects) == 0:
