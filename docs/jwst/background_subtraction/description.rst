@@ -154,7 +154,8 @@ rejection process is controlled by the
 The locations of source spectra are determined from a source catalog (specified
 by the primary header keyword ``SCATFILE``), in conjunction with a reference file
 that gives the wavelength range (based on filter and grism) that is relevant
-to the WFSS image. All regions of the image that are free of source spectra
+to the WFSS image, and a reference file that helps mask sources that are blocked by
+the instrument's fore-optics. All regions of the image that are free of source spectra
 are used for scaling the background reference image.
 
 A background mask is created and set to `True` where there are no sources, i.e., regions

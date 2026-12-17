@@ -403,6 +403,7 @@ def test_iteration_improves_contamination_correction(
             input_model,
             wavelengthrange_ref_model,
             photom_ref_model_niriss,
+            None,  # foreoptics ref model
             "none",
             orders=[1],
             polyfit_degree=polyfit_degree,
