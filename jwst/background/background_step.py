@@ -206,16 +206,16 @@ class BackgroundStep(Step):
 
         Parameters
         ----------
-        asn : ``jwst.associations.lib.rules_level2_base.DMSLevel2bBase``
+        asn : `~jwst.associations.lib.rules_level2_base.DMSLevel2bBase`
             Input association.
 
         Returns
         -------
-        step_input : `~stdatamodels.jwst.datamodels.ImageModel` or \
-                     `~stdatamodels.jwst.datamodels.IFUImageModel`
-            Input target data model
-        bkg_list : list
-            File name list of background exposures
+        sci : `~stdatamodels.jwst.datamodels.ImageModel` or \
+              `~stdatamodels.jwst.datamodels.IFUImageModel`
+            Input target data model.
+        members_by_type : dict
+            Dictionary mapping member types to respective files.
         """
         members_by_type = defaultdict(list)
 

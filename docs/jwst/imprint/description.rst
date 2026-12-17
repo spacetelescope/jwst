@@ -32,10 +32,6 @@ of the target exposure, and the DQ arrays of the two exposures are combined usin
 a bitwise OR operation. The error and variance arrays are not
 currently used or modified.
 
-Step Arguments
---------------
-The imprint subtraction step has no step-specific arguments.
-
 Reference Files
 ---------------
 The imprint subtraction step does not use any reference files.
