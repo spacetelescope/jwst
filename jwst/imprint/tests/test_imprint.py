@@ -1,5 +1,7 @@
 """Unit tests for imprint correction."""
 
+import json
+
 import numpy as np
 from stdatamodels.jwst.datamodels import ImageModel
 
@@ -18,11 +20,42 @@ def make_imagemodel(ysize, xsize, value=None):
     return im
 
 
-def test_step():
+def asn_json_for_one():
+    """Return fake ASN data for one imprint."""
+    sci_filename = "jw01802011001_tstsci_rate.fits"
+    imp_filename = "jw01802011001_tstimp_rate.fits"
+    asn_json = {
+        "asn_type": "spec2",
+        "asn_rule": "candidate_Asn_Lv2Spec",
+        "program": "01802",
+        "asn_id": "o011",
+        "asn_pool": "jw01802_20230909t141412_pool.csv",
+        "target": "7",
+        "products": [
+            {
+                "name": "jw01802011001_02101_00002_nrs1",
+                "members": [
+                    {"expname": sci_filename, "exptype": "science", "exposerr": "null"},
+                    {"expname": imp_filename, "exptype": "imprint", "exposerr": "null"},
+                ],
+            }
+        ],
+    }
+    return asn_json, sci_filename, imp_filename
+
+
+def test_step(tmp_cwd):
     """Test that the results are all zeros when subtracting an image from itself."""
+    asn_json, sci_filename, imp_filename = asn_json_for_one()
+    asn_filename = "jw01802-o011_spec2_00046_asn.json"
+    with open(asn_filename, "w") as f:
+        json.dump(asn_json, f)
+
     im = make_imagemodel(10, 10)
-    imprint = [im]
-    result = ImprintStep.call(im, imprint)
+    im.save(sci_filename)
+    im.save(imp_filename)
+
+    result = ImprintStep.call(asn_filename)
 
     assert result.meta.cal_step.imprint_subtract == "COMPLETE"
     assert result.data.sum() == 0
@@ -30,6 +63,8 @@ def test_step():
     # Input is not modified
     assert result is not im
     assert im.meta.cal_step.imprint_subtract is None
+
+    im.close()
 
 
 def test_step_single_imprint():
