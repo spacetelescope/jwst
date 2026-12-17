@@ -6,7 +6,6 @@ from jwst.clean_flicker_noise import clean_flicker_noise_step
 from jwst.dark_current import dark_current_step
 from jwst.dq_init import dq_init_step
 from jwst.emicorr import emicorr_step
-from jwst.firstframe import firstframe_step
 from jwst.gain_scale import gain_scale_step
 from jwst.group_scale import group_scale_step
 from jwst.ipc import ipc_step
@@ -35,7 +34,7 @@ class Detector1Pipeline(Pipeline):
 
     Included steps are:
     group_scale, dq_init, emicorr, saturation, ipc, superbias, refpix, rscd,
-    firstframe, lastframe, linearity, dark_current, reset, persistence,
+    lastframe, linearity, dark_current, reset, persistence,
     charge_migration, jump detection, picture_frame, clean_flicker_noise,
     ramp_fit, and gain_scale.
     """
@@ -56,7 +55,6 @@ class Detector1Pipeline(Pipeline):
         "superbias": superbias_step.SuperBiasStep,
         "refpix": refpix_step.RefPixStep,
         "rscd": rscd_step.RscdStep,
-        "firstframe": firstframe_step.FirstFrameStep,
         "lastframe": lastframe_step.LastFrameStep,
         "linearity": linearity_step.LinearityStep,
         "dark_current": dark_current_step.DarkCurrentStep,
@@ -105,13 +103,6 @@ class Detector1Pipeline(Pipeline):
             input_data = self.emicorr.run(input_data)
             input_data = self.saturation.run(input_data)
             input_data = self.ipc.run(input_data)
-            if not self.firstframe.skip:
-                log.info(
-                    " The firstframe step has been deprecated and will be removed in a"
-                    " future release. "
-                    "Flagging the first groups has been added to the RSCD step"
-                )
-            input_data = self.firstframe.run(input_data)
             input_data = self.lastframe.run(input_data)
             input_data = self.reset.run(input_data)
             input_data = self.linearity.run(input_data)
