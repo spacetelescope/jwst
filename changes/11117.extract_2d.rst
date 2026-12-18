@@ -1,0 +1,1 @@
+Use fore-optics reference information to improve determination of extraction regions. This fixes a bug where direct-image sources falling outside the pickoff mirror were sometimes assumed to contribute to the dispersed frame, causing regions with no real flux from that source to be extracted.

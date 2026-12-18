@@ -21,6 +21,7 @@ def subtract_wfss_bkg(
     mmag_extract=None,
     user_mask=None,
     rescaler_kwargs=None,
+    foreoptics_name=None,
 ):
     """
     Scale and subtract a background reference image from WFSS/GRISM data.
@@ -47,6 +48,10 @@ def subtract_wfss_bkg(
 
     rescaler_kwargs : dict or None, optional
         Keyword arguments to pass to `ScalingFactorComputer`. Default: None
+
+    foreoptics_name : str or None, optional
+        FOREOPTICS reference file used to reject sources outside the POM when generating
+        the source mask. If None, no POM rejection is applied.
 
     Returns
     -------
@@ -75,7 +80,7 @@ def subtract_wfss_bkg(
         if getattr(model.meta, "source_catalog", None) is not None:
             # Create a mask from the source catalog, True where there are no sources,
             # i.e. in regions we can use as background.
-            bkg_mask = _mask_from_source_cat(model, wl_range_name, mmag_extract)
+            bkg_mask = _mask_from_source_cat(model, wl_range_name, mmag_extract, foreoptics_name)
             if not _sufficient_background_pixels(model.dq, bkg_mask, bkg_ref.data):
                 log.warning(
                     "Mask derived from source catalog did not find enough "
@@ -358,7 +363,7 @@ def _sufficient_background_pixels(dq_array, bkg_mask, bkg, min_pixfrac=0.05):
     return n_good > min_pixels
 
 
-def _mask_from_source_cat(input_model, wl_range_name, mmag_extract=None):
+def _mask_from_source_cat(input_model, wl_range_name, mmag_extract=None, foreoptics_name=None):
     """
     Create a mask that is False within bounding boxes of sources.
 
@@ -383,7 +388,10 @@ def _mask_from_source_cat(input_model, wl_range_name, mmag_extract=None):
     shape = input_model.data.shape
     bkg_mask = np.ones(shape, dtype=bool)
 
-    reference_files = {"wavelengthrange": wl_range_name}
+    reference_files = {
+        "wavelengthrange": wl_range_name,
+        "foreoptics": foreoptics_name,
+    }
     inst = input_model.meta.instrument.name
     if inst == "NIRISS":
         if input_model.meta.instrument.pupil == "F090W":

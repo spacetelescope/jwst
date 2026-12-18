@@ -161,6 +161,19 @@ def test_wfss_contam_step_cube_direct_image(
     result.close()
 
 
+def test_wfss_contam_step_with_foreoptics(tmp_cwd, multicutoutmodel, foreoptics_ref_model):
+    """Smoke test that the step reads a foreoptics reference file."""
+    foreoptics_path = str(Path("foreoptics.fits").resolve())
+    foreoptics_ref_model.save(foreoptics_path)
+
+    with WfssContamStep.call(
+        multicutoutmodel, magnitude_limit=25, orders=[1], override_fore=foreoptics_path
+    ) as result:
+        assert isinstance(result, dm.MultiSlitModel)
+        assert result.meta.cal_step.wfss_contam == "COMPLETE"
+        assert result.meta.ref_file.fore.name == foreoptics_path
+
+
 def test_wfss_contam_step_with_polyfit(tmp_cwd, multicutoutmodel):
     """Smoke test that the step completes when polyfit_degree and n_iterations are set."""
     result = WfssContamStep.call(multicutoutmodel, orders=[1], polyfit_degree=2, n_iterations=2)

@@ -85,6 +85,8 @@ documentation on each reference file.
 | :ref:`background <background_subtraction>`            | :ref:`BKG <bkg_reffile>`                         |
 +                                                       +--------------------------------------------------+
 |                                                       | :ref:`WAVELENGTHRANGE <wavelengthrange_reffile>` |
++                                                       +--------------------------------------------------+
+|                                                       | :ref:`FORE <fore_reffile>`                       |
 +-------------------------------------------------------+--------------------------------------------------+
 | :ref:`barshadow <barshadow_step>`                     | :ref:`BARSHADOW <barshadow_reffile>`             |
 +-------------------------------------------------------+--------------------------------------------------+
@@ -115,6 +117,8 @@ documentation on each reference file.
 | :ref:`extract_2d <extract_2d_step>`                   | :ref:`WAVECORR <wavecorr_reffile>`               |
 +                                                       +--------------------------------------------------+
 |                                                       | :ref:`WAVELENGTHRANGE <wavelengthrange_reffile>` |
++                                                       +--------------------------------------------------+
+|                                                       | :ref:`FORE <fore_reffile>`                       |
 +-------------------------------------------------------+--------------------------------------------------+
 | :ref:`flatfield <flatfield_step>`                     | :ref:`FLAT <flat_reffile>`                       |
 +                                                       +--------------------------------------------------+
@@ -189,6 +193,8 @@ documentation on each reference file.
 | :ref:`wfss_contam <wfss_contam_step>`                 | :ref:`PHOTOM <photom_reffile>`                   |
 +                                                       +--------------------------------------------------+
 |                                                       | :ref:`WAVELENGTHRANGE <wavelengthrange_reffile>` |
++                                                       +--------------------------------------------------+
+|                                                       | :ref:`FORE <fore_reffile>`                       |
 +-------------------------------------------------------+--------------------------------------------------+
 
 +--------------------------------------------------+-------------------------------------------------------+
@@ -234,7 +240,13 @@ documentation on each reference file.
 |                                                  +-------------------------------------------------------+
 |                                                  | :ref:`flatfield <flatfield_step>`                     |
 +--------------------------------------------------+-------------------------------------------------------+
-| :ref:`FORE <fore_reffile>`                       | :ref:`assign_wcs <assign_wcs_step>`                   |
+| :ref:`FORE <fore_reffile>`                       | :ref:`assign_wcs <assign_wcs_step>` (NIRSpec)         |
++                                                  +-------------------------------------------------------+
+|                                                  | :ref:`background <background_subtraction>` (WFSS)     |
++                                                  +-------------------------------------------------------+
+|                                                  | :ref:`extract_2d <extract_2d_step>` (WFSS)            |
++                                                  +-------------------------------------------------------+
+|                                                  | :ref:`wfss_contam <wfss_contam_step>` (WFSS)          |
 +--------------------------------------------------+-------------------------------------------------------+
 | :ref:`FPA <fpa_reffile>`                         | :ref:`assign_wcs <assign_wcs_step>`                   |
 +--------------------------------------------------+-------------------------------------------------------+

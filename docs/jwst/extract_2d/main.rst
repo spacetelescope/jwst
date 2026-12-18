@@ -84,10 +84,37 @@ source catalog or similar list of objects that may be associated with the disper
 Instead, there
 is a helper method that is used to calculate the bounding boxes that contain
 the spectral trace for each object. One box is made for each spectral order of
-each object. In regular, automated processing, the ``extract_2d`` step uses the
-source catalog specified in the input
-model's meta information to create the list of objects and their corresponding
-bounding box. This list is used to make the 2D cutouts from the dispersed image.
+each object. The ``extract_2d`` step creates
+the list of objects and their corresponding bounding box as follows:
+
+1. The source catalog specified in the input model's ``meta.source_catalog`` ("SCATFILE" keyword)
+   is read into memory.
+
+2. If the ``source_ids``, ``source_ra``, or ``source_dec`` parameters were specified, only the sources
+   matching these criteria are retained.
+
+3. If the ``wfss_mmag_extract`` parameter is specified, it is compared against the source catalog's
+   ``isophotal_abmag`` column, and sources that do not meet the magnitude threshold are rejected.
+
+4. If the fore-optics (FORE) reference file was specified, each source's bounding box (defined by the
+   ``sky_bbox_ll``, ``sky_bbox_lr``, ``sky_bbox_ul``, and ``sky_bbox_ur`` columns of the catalog)
+   is transformed into the "detector" frame using the model's WCS object and compared against the
+   reference file's pickoff mirror mask (POM). If all four corners lie outside the POM, the object
+   is rejected.
+
+5. The minimum and maximum wavelength is read from the WAVELENGTHRANGE reference file, and each
+   corner of each source's bounding box is transformed into the "grism_detector" frame at both the
+   minimum and maximum wavelength. Those eight locations are simplified into a four-corner
+   grism-frame bounding box, and then compared against the detector frame. If none of the corners
+   lie within the detector frame, the object is rejected. Otherwise, this bounding box becomes the
+   region used for extraction.
+
+6. If ``wfss_extract_half_height`` is specified, the source centroid is also dispersed according to
+   the world-to-grism transform, and the cross-dispersion extent is instead set to be
+   +/- ``wfss_extract_half_height`` around the dispersed centroid. The along-dispersion extent
+   remains defined as computed in the previous step.
+
+7. The brightest ``wfss_nbright`` remaining objects are retained for extraction.
 
 During normal, automated processing of WFSS grism images, the
 step parameter ``grism_objects`` is left unspecified, in which case the ``extract_2d``
@@ -105,34 +132,6 @@ of `~stdatamodels.jwst.transforms.GrismObject` outside of these, the
 
 The dispersion direction will be documented by copying keyword "DISPAXIS"
 (1 = horizontal, 2 = vertical) from the input file to the output cutout.
-
-The ``wfss_mmag_extract``, ``wfss_nbright``, ``source_ids``, and ``source_ra`` / ``source_dec``
-parameters all affect which objects from a source catalog will be retained for extraction.
-The rejection or retention of objects proceeds as follows:
-
-1. As each object is read from the source catalog, they are immediately rejected if
-   their ``isophotal_abmag > wfss_mmag_extract``, meaning that only objects brighter than
-   ``wfss_mmag_extract`` will be retained. The default ``wfss_mmag_extract`` value of
-   `None` retains all objects.
-
-2. If the computed footprint (bounding box) of the spectral trace of an object lies
-   completely outside the field of view of the grism image, it is rejected.
-
-3. The ``source_ra`` and ``source_dec`` parameters are matched to the nearest object
-   in the source catalog, and its ``label`` is added to the input ``source_ids`` list
-   (creating the list if ``source_ids`` was not specified).
-
-4. The ``source_ids`` list, which at this stage represents the unique combination of
-   input catalog IDs and the sources from RA/Dec selection, is applied.
-   If ``source_ids``, ``source_ra`` and ``source_dec`` are all `None`,
-   all objects are retained.
-
-5. The list of objects retained after the above filtering steps have been applied is
-   sorted based on ``isophotal_abmag`` (listed for each source in the source catalog) and
-   only the brightest ``wfss_nbright`` objects are retained. The default value of
-   ``wfss_nbright`` is currently 1000.
-
-All remaining objects are then extracted from the grism image.
 
 WFSS Examples
 ^^^^^^^^^^^^^
