@@ -627,7 +627,7 @@ def contam_corr(
              or `~stdatamodels.jwst.datamodels.MirWfssPhotomModel`
         Photom (flux cal) reference file model
     foremodel : `~stdatamodels.jwst.datamodels.WFSSForeModel` or None
-        Fore-optics model. If None, the POM source rejection is skipped.
+        Fore-optics model. If None, POM rejection and throughput correction are skipped.
     max_cores : str or int
         Number of cores to use for multiprocessing. If set to 'none'
         (the default), then no multiprocessing will be done. The other
@@ -684,7 +684,7 @@ def contam_corr(
         Full-frame simulated image of the grism exposure
     """
     if foremodel is None:
-        log.warning("No FOREOPTICS model provided. POM source rejection will be skipped.")
+        log.warning("No FOREOPTICS model provided. POM rejection and throughput will be skipped.")
 
     max_available_cores = multiprocessing.cpu_count()
     # don't worry about case where nchunks < ncpus; just set nchunks large for now
@@ -850,6 +850,7 @@ def contam_corr(
             basis_models=basis_models,
             pdt_spacing=pdt_spacing,
             pdt_wl_oversample=pdt_wl_oversample,
+            foreoptics_model=foremodel,
         )
 
     if no_sources:

@@ -2,6 +2,7 @@ import dataclasses
 import logging
 import multiprocessing as mp
 import time
+import types
 import warnings
 
 import numpy as np
@@ -19,6 +20,44 @@ from jwst.wfss_contam.trace_pdt import (
 log = logging.getLogger(__name__)
 
 __all__ = ["background_subtract", "Observation", "SimulatedCutout"]
+
+_worker_foreoptics_model = None
+
+
+def _prepare_foreoptics_for_worker(foreoptics_model):
+    """
+    Create a serializable representation of the fore-optics ref file to support parallel processing.
+
+    Parameters
+    ----------
+    foreoptics_model : `~stdatamodels.jwst.datamodels.WFSSForeModel`
+        The fore-optics model to be serialized.
+
+    Returns
+    -------
+    types.SimpleNamespace
+        A serializable representation of the fore-optics model suitable for parallel processing.
+    """
+    return types.SimpleNamespace(
+        mask=np.asarray(foreoptics_model.mask),
+        meta=types.SimpleNamespace(
+            xstart=foreoptics_model.meta.xstart,
+            ystart=foreoptics_model.meta.ystart,
+        ),
+        throughputs=[
+            types.SimpleNamespace(maskindx=table.maskindx, throughput=np.asarray(table.throughput))
+            for table in foreoptics_model.throughputs
+        ],
+    )
+
+
+def _initialize_dispersion_worker(foreoptics_model):
+    global _worker_foreoptics_model
+    _worker_foreoptics_model = foreoptics_model
+
+
+def _disperse_in_worker(*args):
+    return disperse(*args, foreoptics_model=_worker_foreoptics_model)
 
 
 @dataclasses.dataclass
@@ -352,6 +391,7 @@ class Observation:
         basis_models=None,
         pdt_spacing=None,
         pdt_wl_oversample=1,
+        foreoptics_model=None,
     ):
         """
         Disperse the sources for a given spectral order, with multiprocessing.
@@ -387,6 +427,8 @@ class Observation:
             exactly matches the dispersal wavelength grid, allowing
             `~jwst.wfss_contam.trace_pdt.TracePDT.evaluate_grid` to skip wavelength-axis
             interpolation entirely. Only used if ``pdt_spacing`` is not None.
+        foreoptics_model : `~stdatamodels.jwst.datamodels.WFSSForeModel`, optional
+            Fore-optics throughput reference, or None to skip throughput correction.
         """
         # Determine the wavelength grid once per order.
         # native spacing does not vary significantly across the detector, so a single
@@ -461,9 +503,16 @@ class Observation:
                 f"{len(self.source_ids)} sources in {len(disperse_args)} chunks."
             )
             ctx = mp.get_context("spawn")
-            pool = ctx.Pool(self.max_cpu)
+            worker_foreoptics = None
+            if foreoptics_model is not None:
+                worker_foreoptics = _prepare_foreoptics_for_worker(foreoptics_model)
+            pool = ctx.Pool(
+                self.max_cpu,
+                initializer=_initialize_dispersion_worker,
+                initargs=(worker_foreoptics,),
+            )
             try:
-                all_res = pool.starmap(disperse, disperse_args)
+                all_res = pool.starmap(_disperse_in_worker, disperse_args)
             except Exception as e:
                 log.error(f"Error during parallel processing: {e}")
                 raise
@@ -471,7 +520,7 @@ class Observation:
                 pool.close()
                 pool.join()
         else:
-            all_res = [disperse(*args) for args in disperse_args]
+            all_res = [disperse(*args, foreoptics_model=foreoptics_model) for args in disperse_args]
         t1 = time.time()
         log.info(f"Wall clock time for disperse_chunk order {order}: {(t1 - t0):.1f} sec")
 
@@ -479,7 +528,7 @@ class Observation:
         source_results = {}
         for results in all_res:
             if results is None:
-                # None of the sources in this chunk for this order had pixels on the detector
+                # No pixels in this chunk were transmitted onto the detector.
                 continue
             for sid in results:
                 _aggregate_by_source(results, sid, source_results)
