@@ -99,6 +99,8 @@ def foreoptics_flat_throughput(x, y, foreoptics_model):
     Wavelength-dependent throughput values are just returned as their
     MASKINDX special values, to be handled later. Coordinates are assigned
     to the nearest pixel; positions outside the mask have zero throughput.
+    The nearest-pixel approximation is ok because the fore-optics mask
+    and throughputs is only accurate to +/- 1 pixel anyway.
 
     Parameters
     ----------
