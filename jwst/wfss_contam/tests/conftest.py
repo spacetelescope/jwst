@@ -299,7 +299,7 @@ def wavelengthrange_ref_model():
     return wr
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def foreoptics_ref_model():
     """
     Mock fore-optics reference model.

@@ -16,9 +16,9 @@ def test_pre_reject_outside_pom(foreoptics_ref_model, source_catalog, grism_wcs)
 
 
 @pytest.mark.parametrize("dtype", [int, float])
-def test_foreoptics_flat_throughput(foreoptics_ref_model, dtype, monkeypatch):
+def test_foreoptics_flat_throughput(foreoptics_ref_model, dtype):
     """Look up flat and special values using detector coordinates."""
-    monkeypatch.setattr(foreoptics_ref_model.meta, "ystart", 7)
+    foreoptics_ref_model.meta.ystart = 7
     # Detector (0, 0) corresponds to mask (xstart, ystart).
     x = np.array([80, 81, 82, 83, 85], dtype=dtype)
     y = np.full(x.shape, 113, dtype=dtype)
@@ -34,11 +34,11 @@ def test_foreoptics_flat_throughput_fractional_coordinates(foreoptics_ref_model)
     )
 
 
-def test_foreoptics_flat_throughput_outside_mask(foreoptics_ref_model, monkeypatch):
+def test_foreoptics_flat_throughput_outside_mask(foreoptics_ref_model):
     """Return zero outside each mask edge without wrapping negative indices."""
     mask = foreoptics_ref_model.mask.copy()
     mask[0, :] = mask[-1, :] = mask[:, 0] = mask[:, -1] = 1
-    monkeypatch.setattr(foreoptics_ref_model, "mask", mask)
+    foreoptics_ref_model.mask = mask
     x = [-50.51, 549.5, 80, 80]
     y = [120, 120, -0.51, 299.5]
     np.testing.assert_array_equal(foreoptics_flat_throughput(x, y, foreoptics_ref_model), 0)
@@ -73,11 +73,11 @@ def test_foreoptics_wavelength_dependent_scalar_wavelength(foreoptics_ref_model)
     np.testing.assert_allclose(result, [0.5, 0.5])
 
 
-def test_foreoptics_missing_throughput_table(foreoptics_ref_model, monkeypatch):
+def test_foreoptics_missing_throughput_table(foreoptics_ref_model):
     """Reject a special-region index without a matching throughput table."""
     mask = foreoptics_ref_model.mask.copy()
     mask[120, 137] = 3
-    monkeypatch.setattr(foreoptics_ref_model, "mask", mask)
+    foreoptics_ref_model.mask = mask
     with pytest.raises(ValueError, match="3"):
         foreoptics_wavelength_dependent_throughput(
             [87], [120], np.array([1.5]), foreoptics_ref_model

@@ -229,11 +229,11 @@ def _disperse_one_pixel_with_basis(
 
 @pytest.mark.parametrize("mask_value", [0.4, 2, -1])
 def test_disperse_foreoptics_throughput(
-    grism_wcs, direct_image_with_gradient, foreoptics_ref_model, monkeypatch, mask_value
+    grism_wcs, direct_image_with_gradient, foreoptics_ref_model, mask_value
 ):
     """Apply flat and wavelength-dependent transmission to flux and basis images."""
     mask = np.full_like(foreoptics_ref_model.mask, mask_value)
-    monkeypatch.setattr(foreoptics_ref_model, "mask", mask)
+    foreoptics_ref_model.mask = mask
     basis = [lambda wave: wave]
     actual = _disperse_one_pixel_with_basis(
         grism_wcs, direct_image_with_gradient.meta.wcs, basis, foreoptics_ref_model
@@ -251,11 +251,9 @@ def test_disperse_foreoptics_throughput(
     assert_allclose(actual["model_counts"][0], expected["model_counts"][0], rtol=1e-6, atol=1e-12)
 
 
-def test_disperse_foreoptics_multiband(
-    grism_wcs, direct_image_with_gradient, foreoptics_ref_model, monkeypatch
-):
+def test_disperse_foreoptics_multiband(grism_wcs, direct_image_with_gradient, foreoptics_ref_model):
     """Apply wavelength-dependent throughput after interpolating multi-band fluxes."""
-    monkeypatch.setattr(foreoptics_ref_model, "mask", np.full_like(foreoptics_ref_model.mask, 2))
+    foreoptics_ref_model.mask = np.full_like(foreoptics_ref_model.mask, 2)
     wavelengths = _default_lambdas(grism_wcs)
     actual = _disperse_one_pixel_with_basis(
         grism_wcs,
@@ -276,10 +274,10 @@ def test_disperse_foreoptics_multiband(
 
 
 def test_disperse_foreoptics_with_trace_pdt(
-    grism_wcs, direct_image_with_gradient, foreoptics_ref_model, monkeypatch
+    grism_wcs, direct_image_with_gradient, foreoptics_ref_model
 ):
     """Apply the same fore-optics throughput when using a cached trace."""
-    monkeypatch.setattr(foreoptics_ref_model, "mask", np.full_like(foreoptics_ref_model.mask, 0.4))
+    foreoptics_ref_model.mask = np.full_like(foreoptics_ref_model.mask, 0.4)
     trace_pdt = build_trace_pdt(grism_wcs, 1, _WMIN, _WMAX, _COORD_LIMITS, spacing=20)
     actual = _disperse_one_pixel_with_basis(
         grism_wcs,
