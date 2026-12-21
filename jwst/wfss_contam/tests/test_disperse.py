@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 from numpy.testing import assert_allclose
 
 from jwst.wfss_contam.disperse import (
@@ -188,12 +189,22 @@ def test_disperse_flux_distribution(grism_wcs, direct_image_with_gradient):
     assert sum_falling / sum_rising > 2.0
 
 
-def _disperse_one_pixel_with_basis(grism_wcs, direct_image_wcs, basis_models=None):
+def _disperse_one_pixel_with_basis(
+    grism_wcs,
+    direct_image_wcs,
+    basis_models=None,
+    foreoptics_model=None,
+    fluxes=None,
+    band_wavelengths=None,
+    trace_pdt=None,
+):
     """Run disperse() for a single pixel with flat unit sensitivity."""
     xs = np.array([200])
     ys = np.array([200])
-    fluxes = np.array([[1.0]])
-    band_wavelengths = np.array([2.0])
+    if fluxes is None:
+        fluxes = np.array([[1.0]])
+    if band_wavelengths is None:
+        band_wavelengths = np.array([1.0, 2.0]) if len(fluxes) == 2 else np.array([2.0])
     source_ids = np.array([_SOURCE_ID])
     sens_resp = np.ones_like(_SENS_WAVES)
     lambdas = _default_lambdas(grism_wcs)
@@ -211,7 +222,121 @@ def _disperse_one_pixel_with_basis(grism_wcs, direct_image_wcs, basis_models=Non
         grism_wcs,
         _NAXIS,
         basis_models=basis_models,
+        foreoptics_model=foreoptics_model,
+        trace_pdt=trace_pdt,
     )
+
+
+@pytest.mark.parametrize("mask_value", [0.4, 2, -1])
+def test_disperse_foreoptics_throughput(
+    grism_wcs, direct_image_with_gradient, foreoptics_ref_model, mask_value
+):
+    """Apply flat and wavelength-dependent transmission to flux and basis images."""
+    mask = np.full_like(foreoptics_ref_model.mask, mask_value)
+    foreoptics_ref_model.mask = mask
+    basis = [lambda wave: wave]
+    actual = _disperse_one_pixel_with_basis(
+        grism_wcs, direct_image_with_gradient.meta.wcs, basis, foreoptics_ref_model
+    )[_SOURCE_ID]
+    if mask_value == 0.4:
+        fluxes = np.array([[0.4]])
+    elif mask_value == 2:
+        fluxes = np.array([[0.2], [0.8]])
+    else:
+        fluxes = np.array([[0.4], [0.6]])
+    expected = _disperse_one_pixel_with_basis(
+        grism_wcs, direct_image_with_gradient.meta.wcs, basis, fluxes=fluxes
+    )[_SOURCE_ID]
+    assert_allclose(actual["image"], expected["image"], rtol=1e-6, atol=1e-12)
+    assert_allclose(actual["model_counts"][0], expected["model_counts"][0], rtol=1e-6, atol=1e-12)
+
+
+def test_disperse_foreoptics_multiband(grism_wcs, direct_image_with_gradient, foreoptics_ref_model):
+    """Apply wavelength-dependent throughput after interpolating multi-band fluxes."""
+    foreoptics_ref_model.mask = np.full_like(foreoptics_ref_model.mask, 2)
+    wavelengths = _default_lambdas(grism_wcs)
+    actual = _disperse_one_pixel_with_basis(
+        grism_wcs,
+        direct_image_with_gradient.meta.wcs,
+        foreoptics_model=foreoptics_ref_model,
+        fluxes=np.array([[2.0], [4.0]]),
+    )[_SOURCE_ID]["image"]
+    expected_flux = np.interp(wavelengths, [1, 2], [2, 4]) * np.interp(
+        wavelengths, [1, 2], [0.2, 0.8]
+    )
+    expected = _disperse_one_pixel_with_basis(
+        grism_wcs,
+        direct_image_with_gradient.meta.wcs,
+        fluxes=expected_flux[:, np.newaxis],
+        band_wavelengths=wavelengths,
+    )[_SOURCE_ID]["image"]
+    assert_allclose(actual, expected, rtol=1e-6, atol=1e-12)
+
+
+def test_disperse_foreoptics_with_trace_pdt(
+    grism_wcs, direct_image_with_gradient, foreoptics_ref_model
+):
+    """Apply the same fore-optics throughput when using a cached trace."""
+    foreoptics_ref_model.mask = np.full_like(foreoptics_ref_model.mask, 0.4)
+    trace_pdt = build_trace_pdt(grism_wcs, 1, _WMIN, _WMAX, _COORD_LIMITS, spacing=20)
+    actual = _disperse_one_pixel_with_basis(
+        grism_wcs,
+        direct_image_with_gradient.meta.wcs,
+        foreoptics_model=foreoptics_ref_model,
+        trace_pdt=trace_pdt,
+    )[_SOURCE_ID]["image"]
+    expected = _disperse_one_pixel_with_basis(
+        grism_wcs, direct_image_with_gradient.meta.wcs, trace_pdt=trace_pdt
+    )[_SOURCE_ID]["image"]
+    assert_allclose(actual, 0.4 * expected, rtol=1e-6, atol=1e-12)
+
+
+def test_disperse_foreoptics_blocked_pixels(
+    grism_wcs, direct_image_with_gradient, foreoptics_ref_model
+):
+    """Omit blocked pixels, including when a whole chunk is blocked."""
+    with foreoptics_ref_model.copy() as fore:
+        fore.mask[:] = 1
+        fore.mask[199, 250] = 0
+        kwargs = {
+            "band_wavelengths": np.array([2.0]),
+            "order": 1,
+            "lambdas": _default_lambdas(grism_wcs),
+            "sens_waves": _SENS_WAVES,
+            "sens_resp": np.ones_like(_SENS_WAVES),
+            "direct_image_wcs": direct_image_with_gradient.meta.wcs,
+            "grism_wcs": grism_wcs,
+            "naxis": _NAXIS,
+        }
+        actual = disperse(
+            np.array([200, 201]),
+            np.array([200, 200]),
+            np.array([[5.0, 1.0]]),
+            source_ids_per_pixel=np.array([50, 51]),
+            foreoptics_model=fore,
+            **kwargs,
+        )
+        expected = disperse(
+            np.array([201]),
+            np.array([200]),
+            np.array([[1.0]]),
+            source_ids_per_pixel=np.array([51]),
+            **kwargs,
+        )
+        assert set(actual) == {51}
+        assert_allclose(actual[51]["image"], expected[51]["image"])
+        fore.mask[:] = 0
+        assert (
+            disperse(
+                np.array([200]),
+                np.array([200]),
+                np.array([[1.0]]),
+                source_ids_per_pixel=np.array([50]),
+                foreoptics_model=fore,
+                **kwargs,
+            )
+            is None
+        )
 
 
 def test_flux_models_output_structure(grism_wcs, direct_image_with_gradient):

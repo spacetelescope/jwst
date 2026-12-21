@@ -7,6 +7,10 @@ from astropy.modeling.mappings import Mapping
 from scipy.interpolate import interp1d
 
 from jwst.lib.winclip import get_clipped_pixels
+from jwst.wfss_contam.foreoptics import (
+    foreoptics_flat_throughput,
+    foreoptics_wavelength_dependent_throughput,
+)
 from jwst.wfss_contam.sens1d import create_1d_sens
 
 log = logging.getLogger(__name__)
@@ -15,20 +19,14 @@ log = logging.getLogger(__name__)
 __all__ = ["disperse"]
 
 
-def _disperse_onto_grism(
-    x0_sky, y0_sky, sky_to_imgxy, imgxy_to_grismxy, lambdas, order, trace_pdt=None
-):
+def _disperse_onto_grism(x0_xy, y0_xy, imgxy_to_grismxy, lambdas, order, trace_pdt=None):
     """
     Compute x/y positions in the grism image for the set of desired wavelengths.
 
     Parameters
     ----------
-    x0_sky : ndarray
-        RA of the input pixel position in direct image and segmentation map
-    y0_sky : ndarray
-        Dec of the input pixel position in direct image and segmentation map
-    sky_to_imgxy : astropy model
-        Transform from sky to image coordinates
+    x0_xy, y0_xy : ndarray
+        Input pixel coordinates in the undispersed detector frame.
     imgxy_to_grismxy : astropy model
         Transform from image to grism coordinates
     lambdas : ndarray
@@ -48,8 +46,6 @@ def _disperse_onto_grism(
     lambdas : ndarray
         Wavelengths corresponding to each dispersed pixel
     """
-    # Evaluate sky-to-direct transform once on the unique per-pixel positions
-    x0_xy, y0_xy, _, _ = sky_to_imgxy(x0_sky, y0_sky, 1, order)
     n_pixels = len(x0_xy)
 
     if trace_pdt is not None:
@@ -270,6 +266,7 @@ def disperse(
     naxis,
     basis_models=None,
     trace_pdt=None,
+    foreoptics_model=None,
 ):
     """
     Compute the dispersed image pixel values from the direct image.
@@ -316,6 +313,9 @@ def disperse(
         to approximate the dispersed pixel positions via a cached, precomputed grid.
         This substantially speeds up dispersion at the cost of a small amount of accuracy.
         If None (the default), the exact transform is evaluated for every pixel.
+    foreoptics_model : `~stdatamodels.jwst.datamodels.WFSSForeModel`, optional
+        Fore-optics throughput mask and wavelength-dependent transmission tables.
+        If None, no fore-optics throughput is applied.
 
     Returns
     -------
@@ -351,6 +351,31 @@ def disperse(
     x0_sky, y0_sky = direct_image_wcs(x0, y0, with_bounding_box=False)
     del x0, y0
 
+    # Transform direct image sky coordinates to the grism observation "detector" coordinates
+    x0_xy, y0_xy, _, _ = sky_to_imgxy(x0_sky, y0_sky, 1, order)
+    del x0_sky, y0_sky
+
+    # Remove any pixels that have zero throughput in the foreoptics mask,
+    # and save the pixel throughputs for later
+    pixel_throughput = None
+    if foreoptics_model is not None:
+        # TODO: are there real cases of this?
+        finite = np.isfinite(x0_xy) & np.isfinite(y0_xy)
+        if not np.all(finite):
+            log.debug(f"Skipping {np.count_nonzero(~finite)} pixels with non-finite coordinates")
+        pixel_throughput = np.zeros(len(x0_xy), dtype=foreoptics_model.mask.dtype)
+        pixel_throughput[finite] = foreoptics_flat_throughput(
+            x0_xy[finite], y0_xy[finite], foreoptics_model
+        )
+        transmitted = pixel_throughput != 0
+        if not np.any(transmitted):
+            return
+        x0_xy = x0_xy[transmitted]
+        y0_xy = y0_xy[transmitted]
+        fluxes = fluxes[:, transmitted]
+        source_ids_per_pixel = source_ids_per_pixel[transmitted]
+        pixel_throughput = pixel_throughput[transmitted]
+
     dlam = lambdas[1] - lambdas[0]
     nlam = len(lambdas)
     # Keep 1-d versions of lambdas, source_ids_per_pixel around so the gather below
@@ -383,15 +408,13 @@ def disperse(
     source_ids_per_pixel = np.repeat(source_ids_per_pixel[np.newaxis, :], nlam, axis=0)
 
     x0s, y0s, lambdas = _disperse_onto_grism(
-        x0_sky,
-        y0_sky,
-        sky_to_imgxy,
+        x0_xy,
+        y0_xy,
         imgxy_to_grismxy,
         lambdas,
         order,
         trace_pdt=trace_pdt,
     )
-    del x0_sky, y0_sky
 
     # If none of the dispersed pixel indexes are within the image frame,
     # return a null result without wasting time doing other computations
@@ -426,6 +449,19 @@ def disperse(
 
     # compute 1D sensitivity array corresponding to list of wavelengths
     sens, no_cal = create_1d_sens(lambdas, sens_waves, sens_resp)
+
+    if pixel_throughput is not None:
+        # Modify the fluxes by the pixel throughput if available
+        # The wavelength-independent throughputs are already stored in `pixel_throughput`,
+        # so we just need to handle the special-valued wavelength-dependent throughputs
+        throughput = pixel_throughput[pixel_idx]
+        special = (throughput < 0) | (throughput > 1)
+        if np.any(special):
+            special_pixels = pixel_idx[special]
+            throughput[special] = foreoptics_wavelength_dependent_throughput(
+                x0_xy[special_pixels], y0_xy[special_pixels], lambdas[special], foreoptics_model
+            )
+        fluxes = fluxes * throughput
 
     # Compute countrates for dispersed pixels.
     # The input direct image data is already photometrically calibrated,

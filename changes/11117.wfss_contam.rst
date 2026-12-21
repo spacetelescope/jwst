@@ -1,0 +1,1 @@
+Use fore-optics reference information to pre-reject direct-image sources that lie outside the extent of the pickoff mirror.

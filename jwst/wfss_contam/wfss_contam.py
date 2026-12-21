@@ -14,6 +14,7 @@ from stdatamodels.jwst.transforms.models import (
 
 from jwst.assign_wcs.util import get_bounding_box_extents
 from jwst.lib.catalog_utils import read_source_catalog
+from jwst.wfss_contam.foreoptics import pre_reject_outside_pom
 from jwst.wfss_contam.observations import Observation
 from jwst.wfss_contam.sens1d import get_photom_data
 from jwst.wfss_contam.wavefit import (
@@ -598,6 +599,7 @@ def contam_corr(
     input_model,
     waverange,
     photom,
+    foremodel,
     max_cores,
     orders=None,
     magnitude_limit=None,
@@ -624,6 +626,8 @@ def contam_corr(
              `~stdatamodels.jwst.datamodels.NisWfssPhotomModel`, \
              or `~stdatamodels.jwst.datamodels.MirWfssPhotomModel`
         Photom (flux cal) reference file model
+    foremodel : `~stdatamodels.jwst.datamodels.WFSSForeModel` or None
+        Fore-optics model. If None, POM rejection and throughput correction are skipped.
     max_cores : str or int
         Number of cores to use for multiprocessing. If set to 'none'
         (the default), then no multiprocessing will be done. The other
@@ -679,6 +683,9 @@ def contam_corr(
     simul_model : `~stdatamodels.jwst.datamodels.ImageModel`
         Full-frame simulated image of the grism exposure
     """
+    if foremodel is None:
+        log.warning("No FOREOPTICS model provided. POM rejection and throughput will be skipped.")
+
     max_available_cores = multiprocessing.cpu_count()
     # don't worry about case where nchunks < ncpus; just set nchunks large for now
     ncpus = compute_num_cores(max_cores, 1e10, max_available_cores)
@@ -796,10 +803,18 @@ def contam_corr(
                 continue
         else:
             good_ids = source_catalog["label"].tolist()
+        good_ids = np.asarray(good_ids)
 
-        # further constrain by checking against grism-frame detector extent
+        # Further constrain by checking against the POM when available.
         source_catalog.add_index("label")
         sourcecat = source_catalog.loc[good_ids]
+        if foremodel is not None:
+            is_on_pom = pre_reject_outside_pom(
+                sourcecat, foremodel, grism_wcs.get_transform("world", "detector")
+            )
+            good_ids = good_ids[is_on_pom]
+            sourcecat = sourcecat[is_on_pom]
+            log.info(f"Number of sources on POM for order {order}: {np.sum(is_on_pom)}")
         is_in_bounds = _reject_off_detector_bounds(
             sourcecat,
             grism_wcs.get_transform("world", "grism_detector"),
@@ -809,7 +824,7 @@ def contam_corr(
             input_model.meta.subarray.xsize,
             input_model.meta.subarray.ysize,
         )
-        selected_ids = np.array(good_ids)[is_in_bounds]
+        selected_ids = good_ids[is_in_bounds]
         log.info(
             f"Number of selected IDs for order {order} after checking bounding box against "
             f"detector bounds: {len(selected_ids)}"
@@ -835,6 +850,7 @@ def contam_corr(
             basis_models=basis_models,
             pdt_spacing=pdt_spacing,
             pdt_wl_oversample=pdt_wl_oversample,
+            foreoptics_model=foremodel,
         )
 
     if no_sources:
