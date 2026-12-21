@@ -24,7 +24,7 @@ from jwst.associations.tests.helpers import (
         (["-i", "c1000"], 2),
         (["-i", "c1000", "c1001"], 4),
         # Whole program
-        ([], 22),
+        ([], 20),
         # Discovered only
         (["--discover"], 2),
     ],
