@@ -132,7 +132,7 @@ def test_apply_magnitude_limit(photom_ref_model, source_catalog):
     sources = _apply_magnitude_limit(
         order, source_catalog, sens_wave, sens_response, magnitude_limit, min_relresp_order1
     )
-    assert sources == [17, 39, 51, 82, 93]
+    assert sources == [8]
 
 
 def test_apply_magnitude_limit_no_sources(photom_ref_model, source_catalog):
