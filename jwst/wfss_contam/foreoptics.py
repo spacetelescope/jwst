@@ -94,7 +94,7 @@ def pre_reject_outside_pom(source_catalog, foreoptics_model, sky_to_detector):
 
 def foreoptics_flat_throughput(x, y, foreoptics_model):
     """
-    Make a 1-D array of throughput values for input flattened x,y.
+    Make a 1-D array of throughput values for input detector-frame coordinates.
 
     Wavelength-dependent throughput values are just returned as their
     MASKINDX special values, to be handled later. Coordinates are assigned
@@ -106,7 +106,7 @@ def foreoptics_flat_throughput(x, y, foreoptics_model):
     ----------
     x, y : array-like
         The x- and y-coordinates of the input pixels.
-        Note these can be floating-point values because they've been transformed
+        Note these are floating-point values because they've been transformed
         from the i2d image plane into the detector plane.
     foreoptics_model : `~stdatamodels.jwst.datamodels.WFSSForeModel`
         The fore-optics model.
@@ -118,12 +118,8 @@ def foreoptics_flat_throughput(x, y, foreoptics_model):
         wavelength-dependent pixels indicated by their MASKINDX.
     """
     mask = foreoptics_model.mask
-    x, y = np.broadcast_arrays(
-        np.asarray(x) + foreoptics_model.meta.xstart,
-        np.asarray(y) + foreoptics_model.meta.ystart,
-    )
-    if not (np.all(np.isfinite(x)) and np.all(np.isfinite(y))):
-        raise ValueError("Fore-optics coordinates must be finite.")
+    x = np.asarray(x) + foreoptics_model.meta.xstart
+    y = np.asarray(y) + foreoptics_model.meta.ystart
 
     inside = (x >= -0.5) & (x < mask.shape[1] - 0.5) & (y >= -0.5) & (y < mask.shape[0] - 0.5)
     throughput = np.zeros(x.shape, dtype=mask.dtype)
@@ -152,12 +148,12 @@ def foreoptics_wavelength_dependent_throughput(x, y, wavelength, foreoptics_mode
     throughput : array-like
         The foreoptics throughput for the specified pixels and wavelength.
     """
-    maskindx = foreoptics_flat_throughput(x, y, foreoptics_model)
-    wavelength = np.broadcast_to(np.asarray(wavelength), maskindx.shape)
+    throughput = foreoptics_flat_throughput(x, y, foreoptics_model)
+    wavelength = np.broadcast_to(np.asarray(wavelength), throughput.shape)
     maskindx_map = {tbl.maskindx: tbl.throughput for tbl in foreoptics_model.throughputs}
-    is_special = (maskindx < 0) | (maskindx > 1)
+    is_special = (throughput < 0) | (throughput > 1)
 
-    unique_special = np.unique(maskindx[is_special])
+    unique_special = np.unique(throughput[is_special])
     for indx in unique_special:
         if indx not in maskindx_map:
             raise ValueError(f"Mask special index {indx} not found in throughputs table.")
@@ -166,11 +162,11 @@ def foreoptics_wavelength_dependent_throughput(x, y, wavelength, foreoptics_mode
         tab_wl, tab_trans = tab["WAVELENGTH"], tab["TRANSMISSION"]
 
         # Find the pixels corresponding to this special region
-        is_this_region = maskindx == indx
+        is_this_region = throughput == indx
         pixel_wl = wavelength[is_this_region]
         # Interpolate the transmission for these pixels
         pixel_trans = np.interp(pixel_wl, tab_wl, tab_trans)
-        # Assign the computed transmission back to the maskindx array
-        maskindx[is_this_region] = pixel_trans
+        # Assign the computed transmission back to the throughput array
+        throughput[is_this_region] = pixel_trans
 
-    return maskindx
+    return throughput

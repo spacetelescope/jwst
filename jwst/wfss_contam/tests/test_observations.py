@@ -1,7 +1,9 @@
 import copy
+from contextlib import nullcontext
 
 import numpy as np
 import pytest
+import stdatamodels.jwst.datamodels as dm
 from astropy.stats import sigma_clipped_stats
 from numpy.testing import assert_allclose
 
@@ -150,6 +152,41 @@ def test_disperse_order_with_trace_pdt(observation, segmentation_map):
     cutout = obs.simulated_cutouts[1]
     assert cutout.name == "51"
     assert np.isclose(cutout.data[5, 60], 0.09994397, rtol=0.005)
+
+
+@pytest.mark.parametrize("with_foreoptics", [False, True])
+def test_disperse_order_parallel_foreoptics(
+    observation, segmentation_map, foreoptics_ref_model, tmp_path, with_foreoptics
+):
+    """Parallel dispersion matches serial results with and without a file-backed FORE model."""
+    if with_foreoptics:
+        foreoptics_ref_model.mask[:] = 2
+        path = tmp_path / "fore.fits"
+        foreoptics_ref_model.save(path)
+        fore_context = dm.WFSSForeModel(path)
+    else:
+        fore_context = nullcontext(None)
+
+    sens_waves = np.linspace(1.708, 2.28, 100)
+    source_ids = np.unique(segmentation_map.data)[50:60]
+    images = []
+    with fore_context as fore:
+        for cores in (1, 2):
+            obs = copy.deepcopy(observation)
+            obs.max_cpu = cores
+            obs.max_pixels_per_chunk = 100
+            obs.disperse_order(
+                1,
+                sens_waves[0],
+                sens_waves[-1],
+                sens_waves,
+                np.ones_like(sens_waves),
+                selected_ids=source_ids,
+                foreoptics_model=fore,
+            )
+            images.append(obs.simulated_image)
+    assert np.any(images[0] != 0)
+    assert_allclose(images[1], images[0], rtol=1e-7, atol=1e-12)
 
 
 def test_aggregate_by_source():

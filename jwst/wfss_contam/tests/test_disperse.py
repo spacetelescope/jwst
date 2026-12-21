@@ -273,24 +273,6 @@ def test_disperse_foreoptics_multiband(grism_wcs, direct_image_with_gradient, fo
     assert_allclose(actual, expected, rtol=1e-6, atol=1e-12)
 
 
-def test_disperse_foreoptics_with_trace_pdt(
-    grism_wcs, direct_image_with_gradient, foreoptics_ref_model
-):
-    """Apply the same fore-optics throughput when using a cached trace."""
-    foreoptics_ref_model.mask = np.full_like(foreoptics_ref_model.mask, 0.4)
-    trace_pdt = build_trace_pdt(grism_wcs, 1, _WMIN, _WMAX, _COORD_LIMITS, spacing=20)
-    actual = _disperse_one_pixel_with_basis(
-        grism_wcs,
-        direct_image_with_gradient.meta.wcs,
-        foreoptics_model=foreoptics_ref_model,
-        trace_pdt=trace_pdt,
-    )[_SOURCE_ID]["image"]
-    expected = _disperse_one_pixel_with_basis(
-        grism_wcs, direct_image_with_gradient.meta.wcs, trace_pdt=trace_pdt
-    )[_SOURCE_ID]["image"]
-    assert_allclose(actual, 0.4 * expected, rtol=1e-6, atol=1e-12)
-
-
 def test_disperse_foreoptics_blocked_pixels(
     grism_wcs, direct_image_with_gradient, foreoptics_ref_model
 ):

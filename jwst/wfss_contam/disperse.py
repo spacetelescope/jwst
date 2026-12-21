@@ -359,14 +359,7 @@ def disperse(
     # and save the pixel throughputs for later
     pixel_throughput = None
     if foreoptics_model is not None:
-        # TODO: are there real cases of this?
-        finite = np.isfinite(x0_xy) & np.isfinite(y0_xy)
-        if not np.all(finite):
-            log.debug(f"Skipping {np.count_nonzero(~finite)} pixels with non-finite coordinates")
-        pixel_throughput = np.zeros(len(x0_xy), dtype=foreoptics_model.mask.dtype)
-        pixel_throughput[finite] = foreoptics_flat_throughput(
-            x0_xy[finite], y0_xy[finite], foreoptics_model
-        )
+        pixel_throughput = foreoptics_flat_throughput(x0_xy, y0_xy, foreoptics_model)
         transmitted = pixel_throughput != 0
         if not np.any(transmitted):
             return
@@ -451,9 +444,10 @@ def disperse(
     sens, no_cal = create_1d_sens(lambdas, sens_waves, sens_resp)
 
     if pixel_throughput is not None:
-        # Modify the fluxes by the pixel throughput if available
+        # Modify the fluxes according to the pixel throughput if available
         # The wavelength-independent throughputs are already stored in `pixel_throughput`,
-        # so we just need to handle the special-valued wavelength-dependent throughputs
+        # so we just need to apply that, then handle the special-valued
+        # wavelength-dependent throughputs where applicable
         throughput = pixel_throughput[pixel_idx]
         special = (throughput < 0) | (throughput > 1)
         if np.any(special):

@@ -21,8 +21,6 @@ log = logging.getLogger(__name__)
 
 __all__ = ["background_subtract", "Observation", "SimulatedCutout"]
 
-_worker_foreoptics_model = None
-
 
 def _prepare_foreoptics_for_worker(foreoptics_model):
     """
@@ -36,7 +34,7 @@ def _prepare_foreoptics_for_worker(foreoptics_model):
     Returns
     -------
     types.SimpleNamespace
-        A serializable representation of the fore-optics model suitable for parallel processing.
+        A serializable representation of the fore-optics model.
     """
     return types.SimpleNamespace(
         mask=np.asarray(foreoptics_model.mask),
@@ -49,15 +47,6 @@ def _prepare_foreoptics_for_worker(foreoptics_model):
             for table in foreoptics_model.throughputs
         ],
     )
-
-
-def _initialize_dispersion_worker(foreoptics_model):
-    global _worker_foreoptics_model
-    _worker_foreoptics_model = foreoptics_model
-
-
-def _disperse_in_worker(*args):
-    return disperse(*args, foreoptics_model=_worker_foreoptics_model)
 
 
 @dataclasses.dataclass
@@ -506,13 +495,10 @@ class Observation:
             worker_foreoptics = None
             if foreoptics_model is not None:
                 worker_foreoptics = _prepare_foreoptics_for_worker(foreoptics_model)
-            pool = ctx.Pool(
-                self.max_cpu,
-                initializer=_initialize_dispersion_worker,
-                initargs=(worker_foreoptics,),
-            )
+            parallel_args = [(*args, worker_foreoptics) for args in disperse_args]
+            pool = ctx.Pool(self.max_cpu)
             try:
-                all_res = pool.starmap(_disperse_in_worker, disperse_args)
+                all_res = pool.starmap(disperse, parallel_args)
             except Exception as e:
                 log.error(f"Error during parallel processing: {e}")
                 raise

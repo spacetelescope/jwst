@@ -61,8 +61,8 @@ Here we describe the steps used to perform the contamination correction:
       and are order-dependent.
    d. The direct image pixel locations and wavelengths for each source are transformed
       into dispersed pixel locations within the grism image using the WCS transforms
-      of the input grism image. When a FORE reference is available, the direct image
-      fluxes are multiplied by its fore-optics throughput at each pixel and wavelength.
+      of the input grism image. When a FORE reference file is available, the direct image
+      fluxes are multiplied by the fore-optics throughput at each pixel and wavelength.
       Pixels outside the mask or with zero throughput are not dispersed.
    e. The flux of each direct image pixel belonging to each source is
       "dispersed" into the list of grism image pixel locations, thus creating a
