@@ -17,10 +17,13 @@ Complete Developer API
 .. automodapi:: jwst.wfss_contam.observations
    :no-inheritance-diagram:
 
+.. automodapi:: jwst.wfss_contam.pdt_fileio
+   :no-inheritance-diagram:
+
 .. automodapi:: jwst.wfss_contam.sens1d
    :no-inheritance-diagram:
 
-.. automodapi:: jwst.wfss_contam.trace_pdt
+.. automodapi:: jwst.wfss_contam.transform_interp
    :no-inheritance-diagram:
 
 .. automodapi:: jwst.wfss_contam.wavefit
