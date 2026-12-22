@@ -103,8 +103,8 @@ class MyPipeline(Pipeline):
 
 
 def test_pipeline_from_config_file(tmp_cwd):
-    config_file_path = get_pkg_data_filename(
-        "steps/python_pipeline.cfg", package="jwst.stpipe.tests"
+    config_file_path = Path(
+        get_pkg_data_filename("steps/python_pipeline.cfg", package="jwst.stpipe.tests")
     )
     pipe = Pipeline.from_config_file(config_file_path)
 
