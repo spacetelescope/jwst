@@ -2,7 +2,7 @@
 
 import logging
 import re
-from collections import defaultdict
+from collections import defaultdict, deque
 from os.path import split
 from pathlib import Path
 
@@ -556,6 +556,73 @@ class Utility:
         return finalized_asns + lv3_asns
 
 
+class AsnMixin_TSO3NRCGRISM:
+    """Utility and overrides for TSO3 NRC_TSGRISM associations."""
+
+    def clean_catalog_members(self):
+        """Add catalog and direct image member based on science members."""
+        sciences = self.members_by_type("science")
+        if not sciences:
+            raise AssociationNotValidError(
+                f"{self.__class__.__name__} has no required science exposure"
+            )
+
+        nrclongfilter = self.nrcalong_filter(sciences)
+
+        if nrclongfilter is not None:
+            # Remove the correct ts_image from the association.
+            members = self.current_product["members"]
+            detector_to_rm = self.get_detector_to_rm(nrclongfilter)
+            correct_members = [
+                idx for idx, member in enumerate(members) if detector_to_rm in member["expname"]
+            ]
+            deque(list.pop(members, idx) for idx in sorted(correct_members, reverse=True))
+
+    def finalize(self):
+        """
+        Finalize the association.
+
+        For WFSS, this involves taking all the direct image exposures,
+        determine which one is first after last science exposure,
+        and creating the catalog name from that image.
+
+        Returns
+        -------
+        associations : list of `~jwst.associations.association.Association` or None
+            List of fully-qualified associations that this association
+            represents.
+            `None` if a complete association cannot be produced.
+        """
+        try:
+            self.clean_catalog_members()
+        except AssociationNotValidError as err:
+            logger.debug("%s: %s", self.__class__.__name__, str(err))
+            return None
+
+        return super(AsnMixin_TSO3NRCGRISM, self).finalize()
+
+    def nrcalong_filter(self, sciences):
+        nrclongfilter = None
+        for item in sciences:
+            if item["detector"] == "nrcalong" and item["exp_type"] == "nrc_tsgrism":
+                nrclongfilter = item["filter"]
+                break
+        return nrclongfilter
+
+    def get_detector_to_rm(self, nrclongfilter):
+        detector_to_rm = None
+        # Keep nrca1
+        if nrclongfilter == "f444w":
+            detector_to_rm = "nrca3"
+        else:
+            # Keep nrca3
+            for nrc3_filter in ["f277w", "f322w2", "f356w"]:
+                if nrc3_filter == nrclongfilter:
+                    detector_to_rm = "nrca1"
+                    break
+        return detector_to_rm
+
+
 # ---------
 # Utilities
 # ---------
@@ -802,6 +869,18 @@ class Constraint_IFU(DMSAttrConstraint):
             name="exp_type",
             sources=["exp_type"],
             value=("mir_mrs|mir_flatmrs|nrs_autowave|nrs_ifu"),
+            force_unique=False,
+        )
+
+
+class Constraint_NrcTS(DMSAttrConstraint):
+    """Constrain on nrc_ts exposures."""
+
+    def __init__(self):
+        super(Constraint_NrcTS, self).__init__(
+            name="exp_type",
+            sources=["exp_type"],
+            value=("nrc_tsgrism|nrc_tsimage"),
             force_unique=False,
         )
 
