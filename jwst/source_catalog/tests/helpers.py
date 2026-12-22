@@ -1,6 +1,50 @@
+import astropy.units as u
 import numpy as np
 import stdatamodels.jwst.datamodels as dm
-from photutils.datasets import make_gwcs
+from astropy.coordinates import ICRS
+from astropy.modeling import models
+from gwcs import coordinate_frames as cf
+from gwcs.wcs import WCS
+
+
+def make_gwcs(shape):
+    """
+    Create a simple imaging gwcs for testing.
+
+    The pixel scale is 0.1 arcsec, the image axes are rotated by 60
+    degrees, and the pixel at ``(shape[1] / 2 - 1, shape[0] / 2 - 1)`` is
+    at (RA, Dec) = (197.8925, -1.36555556) degrees. This is the same
+    WCS as the default of the ``photutils.datasets.make_gwcs`` function.
+
+    Parameters
+    ----------
+    shape : tuple of int
+        The (ny, nx) shape of the image.
+
+    Returns
+    -------
+    `~gwcs.wcs.WCS`
+        The gwcs object.
+    """
+    rho = np.pi / 3.0
+    scale = 0.1 / 3600.0  # 0.1 arcsec per pixel in degrees
+    shift_by_crpix = models.Shift((-shape[1] / 2) + 1) & models.Shift((-shape[0] / 2) + 1)
+    cd_matrix = np.array(
+        [
+            [-scale * np.cos(rho), scale * np.sin(rho)],
+            [scale * np.sin(rho), scale * np.cos(rho)],
+        ]
+    )
+    rotation = models.AffineTransformation2D(cd_matrix, translation=[0, 0])
+    rotation.inverse = models.AffineTransformation2D(np.linalg.inv(cd_matrix), translation=[0, 0])
+    tan = models.Pix2Sky_TAN()
+    celestial_rotation = models.RotateNative2Celestial(197.8925, -1.36555556, 180.0)
+    det2sky = shift_by_crpix | rotation | tan | celestial_rotation
+    det2sky.name = "linear_transform"
+
+    detector_frame = cf.Frame2D(name="detector", axes_names=("x", "y"), unit=(u.pix, u.pix))
+    sky_frame = cf.CelestialFrame(reference_frame=ICRS(), name="icrs", unit=(u.deg, u.deg))
+    return WCS([(detector_frame, det2sky), (sky_frame, None)])
 
 
 def make_nircam_model():
