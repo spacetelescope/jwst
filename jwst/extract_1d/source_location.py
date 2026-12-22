@@ -3,6 +3,7 @@ import logging
 import numpy as np
 from gwcs.wcstools import grid_from_bounding_box
 from scipy.interpolate import interp1d
+from scipy.stats import binned_statistic
 from stcal.alignment.util import wcs_bbox_from_shape
 from stdatamodels.jwst.transforms.models import IdealToV2V3
 
@@ -449,11 +450,8 @@ def _nod_pair_from_dither(input_model, middle_wl, dispaxis):
 
     dithered_v2, dithered_v3 = idltov23(x_offset, y_offset)
 
-    # v23toworld requires a wavelength along with v2, v3, but value does not affect return
-    v23toworld = input_model.meta.wcs.get_transform("v2v3", "world")
-    dithered_ra, dithered_dec, _ = v23toworld(dithered_v2, dithered_v3, 0.0)
-
-    x, y = input_model.meta.wcs.backward_transform(dithered_ra, dithered_dec, middle_wl)
+    v23todet = input_model.meta.wcs.get_transform("v2v3", input_model.meta.wcs.available_frames[0])
+    x, y = v23todet(dithered_v2, dithered_v3, middle_wl)
 
     if dispaxis == HORIZONTAL:
         return y
@@ -494,14 +492,57 @@ def _nod_pair_from_slitpos(input_model, middle_wl):
     return location
 
 
-def nod_pair_location(input_model, middle_wl):
+def _nod_pairs_from_offsets(input_model, middle_wl, dispaxis, offsets):
     """
-    Estimate a nod pair location from the WCS.
+    Estimate multiple nod pair locations from their dither offsets.
 
-    For MIRI, it will guess the location from the dither offsets.
+    Parameters
+    ----------
+    input_model : `~stdatamodels.jwst.datamodels.JwstDataModel`
+        Model containing WCS.
+    middle_wl : float
+        Wavelength at the middle of the array.
+    dispaxis : int
+        Dispersion axis.
+    offsets : tuple of list of float, None
+        Dither offsets for subtracted exposures, as ``(x_offsets, y_offsets)``.
+        X and Y offsets are lists of floating point values, matching in length.
+
+    Returns
+    -------
+    nod_locations : list of float
+        The expected locations of the negative traces, in the
+        cross-dispersion direction, at the middle wavelength.
+    """
+    locations = []
+    if offsets is None or "v2v3" not in input_model.meta.wcs.available_frames:
+        return locations
+
+    idltov23 = IdealToV2V3(
+        input_model.meta.wcsinfo.v3yangle,
+        input_model.meta.wcsinfo.v2_ref,
+        input_model.meta.wcsinfo.v3_ref,
+        input_model.meta.wcsinfo.vparity,
+    )
+
+    dithered_v2, dithered_v3 = idltov23(*offsets)
+    v23todet = input_model.meta.wcs.get_transform("v2v3", input_model.meta.wcs.available_frames[0])
+    x, y = v23todet(dithered_v2, dithered_v3, middle_wl)
+    if dispaxis == HORIZONTAL:
+        return y
+    else:
+        return x
+
+
+def nod_pair_location(input_model, middle_wl, nod_offsets=None):
+    """
+    Estimate nod pair locations from the WCS.
+
+    If nod offsets are provided, they will be directly used to estimate a position.
+
+    Otherwise, for MIRI, it will guess the location from the dither offsets.
     For NIRSpec, it will guess from the slit position.
-    For anything else, or if the estimate fails, it will return NaN
-    for the location.
+    For anything else, or if the estimate fails, it will return an empty list.
 
     Parameters
     ----------
@@ -509,19 +550,38 @@ def nod_pair_location(input_model, middle_wl):
         Model containing WCS and dither data.
     middle_wl : float
         Wavelength at the middle of the array.
+    nod_offsets : tuple of list of float, None
+        Dither offsets for subtracted exposures, as ``(x_offsets, y_offsets)``.
+        X and Y offsets are lists of floating point values, matching in length.
 
     Returns
     -------
-    nod_location : float
+    nod_locations : list of float
         The expected location of the negative trace, in the
         cross-dispersion direction, at the middle wavelength.
+        Empty if no nod location could be determined.
     """
-    exp_type = input_model.meta.exposure.type
-    nod_center = np.nan
-    if exp_type == "MIR_LRS-FIXEDSLIT":
-        dispaxis = input_model.meta.wcsinfo.dispersion_direction
-        nod_center = _nod_pair_from_dither(input_model, middle_wl, dispaxis)
-    elif exp_type.startswith("NRS"):
-        nod_center = _nod_pair_from_slitpos(input_model, middle_wl)
+    exp_type = str(input_model.meta.exposure.type).upper()
+    patt_type = str(input_model.meta.dither.primary_type).upper()
+    dispaxis = input_model.meta.wcsinfo.dispersion_direction
+    all_nod_centers = _nod_pairs_from_offsets(input_model, middle_wl, dispaxis, nod_offsets)
+    if len(all_nod_centers) > 0:
+        # Bin nods within a couple pixels and average repeated nod positions
+        sorted_nods = sorted(all_nod_centers)
+        nod_separation = np.abs(np.diff(sorted_nods))
+        n_nod = np.sum(nod_separation > 2.0) + 1
+        means = binned_statistic(sorted_nods, sorted_nods, bins=n_nod)[0]
+        nod_centers = means[np.isfinite(means)]
+    else:
+        # Attempt to guess a single nod pair if possible
+        nod_center = np.nan
+        if exp_type == "MIR_LRS-FIXEDSLIT" and patt_type == "ALONG-SLIT-NOD":
+            nod_center = _nod_pair_from_dither(input_model, middle_wl, dispaxis)
+        elif exp_type.startswith("NRS") and patt_type == "2-POINT-NOD":
+            nod_center = _nod_pair_from_slitpos(input_model, middle_wl)
+        if np.isfinite(nod_center):
+            nod_centers = [nod_center]
+        else:
+            nod_centers = []
 
-    return nod_center
+    return np.array(nod_centers)
