@@ -1251,6 +1251,7 @@ def define_aperture(input_model, slit, extract_params, exp_type):
     # Make a spatial profile, including source shifts if necessary
     nod_profile = None
     if extract_params["extraction_type"] == "optimal":
+        oversample = input_model.meta.resample.pixel_scale_ratio
         profiles, lower_limit, upper_limit = psf_profile(
             data_model,
             extract_params["trace"],
@@ -1260,6 +1261,7 @@ def define_aperture(input_model, slit, extract_params, exp_type):
             optimize_shifts=extract_params["optimize_psf_location"],
             use_trace_model=extract_params["use_trace_model"],
             median_profile=extract_params["median_profile"],
+            oversample=oversample,
         )
         if len(profiles) > 1:
             profile, nod_profile = profiles

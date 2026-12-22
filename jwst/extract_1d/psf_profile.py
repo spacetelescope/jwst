@@ -300,6 +300,7 @@ def psf_profile(
     model_nod_pair=True,
     use_trace_model=False,
     median_profile=True,
+    oversample=None,
 ):
     """
     Create a spatial profile from a PSF reference.
@@ -348,6 +349,9 @@ def psf_profile(
         This may be useful in the case of trace models constructed from the
         data with poor signal-to-noise in some regions of the spectrum. Ignored
         if the input PSF reference is a `~stdatamodels.jwst.datamodels.SpecPsfModel`.
+    oversample : float or None, optional
+        Spatial pixel scaling factor, compared to detector scale. If not provided,
+        input is assumed to be unchanged from detector scale.
 
     Returns
     -------
@@ -448,6 +452,10 @@ def psf_profile(
         psf_subpix = psf_model.subpix
         psf_center_row = psf_model.center_row
         psf_center_col = psf_model.center_col
+
+        # Account for any input data scaling, compared to detector scale
+        if oversample is not None:
+            psf_subpix /= oversample
 
         # Get the effective index into the 1D PSF wavelengths from the data wavelengths
         psf_wave = psf_model.wave
