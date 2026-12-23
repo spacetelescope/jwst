@@ -330,7 +330,8 @@ def psf_profile(
         PSF reference filename. May contain either a
         `~stdatamodels.jwst.datamodels.SpecPsfModel` or a trace model matching
         the data shape of the input model (e.g. the spline model produced as
-        intermediate output by `~jwst.adaptive_trace_model.AdaptiveTraceModelStep`).
+        intermediate output by
+        `~jwst.adaptive_trace_model.adaptive_trace_model_step.AdaptiveTraceModelStep`).
     optimize_shifts : bool, optional
         If `True`, the spatial location of the trace will be optimized by
         minimizing the residuals in a scene model compared to the data in

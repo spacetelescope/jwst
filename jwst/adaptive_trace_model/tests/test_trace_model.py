@@ -111,7 +111,7 @@ def test_crossdisp_profile(fit_2d_spline_input):
     slit, flux, alpha = fit_2d_spline_input
     err = flux * 0.01
 
-    alpha_xdisp, flux_xdisp, err_xdisp, snr_xdisp = tm._crossdisp_profile(flux, err, alpha)
+    alpha_xdisp, flux_xdisp, err_xdisp, snr_xdisp = tm.median_crossdisp_profile(flux, err, alpha)
     np.testing.assert_allclose(alpha_xdisp.min(), np.nanmin(alpha))
     np.testing.assert_allclose(alpha_xdisp.max(), np.nanmax(alpha), atol=0.016)
     for xdisp in [flux_xdisp, err_xdisp, snr_xdisp]:
@@ -123,7 +123,7 @@ def test_crossdisp_profile_no_error(fit_2d_spline_input):
     slit, flux, alpha = fit_2d_spline_input
     err = np.zeros_like(flux)
 
-    profile = tm._crossdisp_profile(flux, err, alpha)
+    profile = tm.median_crossdisp_profile(flux, err, alpha)
 
     # Profile is all None if no errors provided
     for xdisp in profile:
@@ -133,7 +133,7 @@ def test_crossdisp_profile_no_error(fit_2d_spline_input):
 def test_trim_edges(fit_2d_spline_input):
     slit, flux, alpha = fit_2d_spline_input
     err = flux * 0.01
-    alpha_xdisp, _, err_xdisp, snr_xdisp = tm._crossdisp_profile(flux, err, alpha)
+    alpha_xdisp, _, err_xdisp, snr_xdisp = tm.median_crossdisp_profile(flux, err, alpha)
 
     flux_copy = flux.copy()
     tm._trim_edges(flux_copy, alpha, alpha_xdisp, err_xdisp, snr_xdisp)
@@ -156,7 +156,7 @@ def test_trim_edges(fit_2d_spline_input):
 def test_trim_edges_all_invalid(fit_2d_spline_input):
     slit, flux, alpha = fit_2d_spline_input
     err = flux * 0.01
-    alpha_xdisp, _, err_xdisp, snr_xdisp = tm._crossdisp_profile(flux, err, alpha)
+    alpha_xdisp, _, err_xdisp, snr_xdisp = tm.median_crossdisp_profile(flux, err, alpha)
 
     # all invalid snr
     snr_xdisp[:] = np.nan
