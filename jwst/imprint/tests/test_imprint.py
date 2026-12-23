@@ -44,7 +44,7 @@ def asn_json_for_one():
     return asn_json, sci_filename, imp_filename
 
 
-def test_step(tmp_cwd):
+def test_step_from_asn(tmp_cwd):
     """Test that the results are all zeros when subtracting an image from itself."""
     asn_json, sci_filename, imp_filename = asn_json_for_one()
     asn_filename = "jw01802-o011_spec2_00046_asn.json"
@@ -65,6 +65,20 @@ def test_step(tmp_cwd):
     assert im.meta.cal_step.imprint_subtract is None
 
     im.close()
+
+
+def test_step_from_model():
+    """Test that the results are all zeros when subtracting an image from itself."""
+    im = make_imagemodel(10, 10)
+    imprint = [im]
+    result = ImprintStep.call(im, imprint)
+
+    assert result.meta.cal_step.imprint_subtract == "COMPLETE"
+    assert result.data.sum() == 0
+
+    # Input is not modified
+    assert result is not im
+    assert im.meta.cal_step.imprint_subtract is None
 
 
 def test_step_single_imprint():
