@@ -262,7 +262,7 @@ def test_nod_pair_location_nirspec(mock_nirspec_fs_one_slit):
     nod_center = sl.nod_pair_location(model, middle_wl)
 
     # for mock transforms, input position is expected
-    assert nod_center == 24.0
+    assert np.allclose(nod_center, [24.0])
 
 
 def test_nod_pair_location_nirspec_unresampled(mock_nirspec_fs_one_slit):
@@ -275,7 +275,7 @@ def test_nod_pair_location_nirspec_unresampled(mock_nirspec_fs_one_slit):
     nod_center = sl.nod_pair_location(model, middle_wl)
 
     # for mock transforms, input position is expected
-    assert nod_center == 24.0
+    assert np.allclose(nod_center, [24.0])
 
 
 @pytest.mark.parametrize("dispaxis", [1, 2])
@@ -285,8 +285,8 @@ def test_nod_pair_location_miri(mock_miri_lrs_fs, dispaxis):
 
     nod_center = sl.nod_pair_location(model, middle_wl)
 
-    # for mock transforms as is, NaN is expected
-    assert np.isnan(nod_center)
+    # for mock transforms as is, no return is expected
+    assert len(nod_center) == 0
 
     # mock v2v3 transform
     model.meta.wcs = gwcs.WCS(
@@ -317,6 +317,6 @@ def test_nod_pair_location_miri(mock_miri_lrs_fs, dispaxis):
     # Nonsense values are returned for unrealistic mocked transform:
     # just check values for regression purposes
     if dispaxis == 2:
-        assert np.isclose(nod_center, -1.6e12, atol=1e11)
+        assert np.allclose(nod_center, [-1.6e12], atol=1e11)
     else:
-        assert nod_center == 0.0
+        assert np.allclose(nod_center, [0.0])

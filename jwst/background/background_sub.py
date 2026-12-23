@@ -66,6 +66,9 @@ class ImageSubsetArray:
         self.err = im.err
         self.dq = im.dq
 
+        self.xoffset = im.meta.dither.x_offset
+        self.yoffset = im.meta.dither.y_offset
+
         im.close()
 
     def overlaps(self, other):
@@ -206,6 +209,9 @@ def background_sub(input_model, bkg_list, sigma, maxiters):
     input_model.data -= bkg_model.data
     input_model.dq |= bkg_model.dq
 
+    input_model.meta.background.nod_x_offsets = bkg_model.meta.background.nod_x_offsets
+    input_model.meta.background.nod_y_offsets = bkg_model.meta.background.nod_y_offsets
+
     # We're done. Return the background model and the result.
     return bkg_model, input_model
 
@@ -293,6 +299,10 @@ def average_background(input_model, bkg_list, sigma, maxiters):
             for i_nint in range(bkg_dq.shape[0]):
                 accum_dq_arr = np.bitwise_or(bkg_dq[i_nint, :, :], accum_dq_arr)
             avg_bkg.dq = np.bitwise_or(avg_bkg.dq, accum_dq_arr)
+
+        if bkg_array.xoffset is not None and bkg_array.yoffset is not None:
+            avg_bkg.meta.background.nod_x_offsets.append(bkg_array.xoffset)
+            avg_bkg.meta.background.nod_y_offsets.append(bkg_array.yoffset)
 
     # Clip the background data
     log.debug(f"clip with sigma={sigma} maxiters={maxiters}")
