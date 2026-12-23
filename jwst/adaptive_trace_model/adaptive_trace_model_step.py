@@ -150,6 +150,7 @@ class AdaptiveTraceModelStep(Step):
                 continue
 
             model.meta.cal_step.adaptive_trace_model = "COMPLETE"
+            model.meta.resample.pixel_scale_ratio = self.oversample
             if self.save_intermediate_results:
                 _, full_spline, used_spline, linear, residual = results
                 basepath = model.meta.filename
