@@ -1,1 +1,1 @@
-``imprint_subract`` step can now be run as a standalone step with ASN or FITS files.
+The ``imprint_subtract`` step can now be run as a standalone step with association or FITS files.
