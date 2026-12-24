@@ -114,12 +114,11 @@ def _make_cutout_profile(
         xmap = xidx + extra_shift * psf_subpix
         ymap = yidx
 
-    sprofile = np.full(ymap.shape, np.nan)
+    sprofile = np.full(ymap.shape, 0.0)
     is_finite = np.isfinite(ymap) & np.isfinite(xmap)
     sprofile[is_finite] = ndimage.map_coordinates(
         psf_data, [ymap[is_finite], xmap[is_finite]], order=1
     )
-    _normalize_profile(sprofile, dispaxis)
 
     if nod_offset is None:
         return [sprofile]
@@ -130,11 +129,10 @@ def _make_cutout_profile(
     else:
         xmap += psf_subpix * nod_offset
 
-    nod_profile = np.full(ymap.shape, np.nan)
+    nod_profile = np.full(ymap.shape, 0.0)
     nod_profile[is_finite] = ndimage.map_coordinates(
         psf_data, [ymap[is_finite], xmap[is_finite]], order=1
     )
-    _normalize_profile(nod_profile, dispaxis)
 
     return [sprofile, nod_profile * -1]
 
@@ -289,6 +287,10 @@ def psf_profile(
 
     # Get the nominal center of the cutout
     middle_disp, middle_xdisp, middle_wl = middle_from_wcs(wcs, bbox, dispaxis)
+
+    # Normalize the PSF at each wavelength and scale to pixel size for flux conservation
+    _normalize_profile(psf_model.data, dispaxis)
+    psf_model.data *= psf_model.subpix
 
     # Get the effective index into the 1D PSF wavelengths from the data wavelengths
     psf_wave = psf_model.wave
