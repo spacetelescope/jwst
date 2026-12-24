@@ -1,5 +1,7 @@
 """Unit tests for imprint correction."""
 
+import json
+
 import numpy as np
 from stdatamodels.jwst.datamodels import ImageModel
 
@@ -18,7 +20,56 @@ def make_imagemodel(ysize, xsize, value=None):
     return im
 
 
-def test_step():
+def asn_json_for_one():
+    """Return fake ASN data for one imprint."""
+    sci_filename = "jw01802011001_tstsci_rate.fits"
+    imp_filename = "jw01802011001_tstimp_rate.fits"
+    asn_json = {
+        "asn_type": "spec2",
+        "asn_rule": "candidate_Asn_Lv2Spec",
+        "program": "01802",
+        "asn_id": "o011",
+        "asn_pool": "jw01802_20230909t141412_pool.csv",
+        "target": "7",
+        "products": [
+            {
+                "name": "jw01802011001_02101_00002_nrs1",
+                "members": [
+                    {"expname": sci_filename, "exptype": "science", "exposerr": "null"},
+                    {"expname": "ignore_me.fits", "exptype": "science", "exposerr": "null"},
+                    {"expname": imp_filename, "exptype": "imprint", "exposerr": "null"},
+                ],
+            },
+            {"name": "ignore_this_product", "members": []},
+        ],
+    }
+    return asn_json, sci_filename, imp_filename
+
+
+def test_step_from_asn(tmp_cwd):
+    """Test that the results are all zeros when subtracting an image from itself."""
+    asn_json, sci_filename, imp_filename = asn_json_for_one()
+    asn_filename = "jw01802-o011_spec2_00046_asn.json"
+    with open(asn_filename, "w") as f:
+        json.dump(asn_json, f)
+
+    im = make_imagemodel(10, 10)
+    im.save(sci_filename)
+    im.save(imp_filename)
+
+    result = ImprintStep.call(asn_filename)
+
+    assert result.meta.cal_step.imprint_subtract == "COMPLETE"
+    assert result.data.sum() == 0
+
+    # Input is not modified
+    assert result is not im
+    assert im.meta.cal_step.imprint_subtract is None
+
+    im.close()
+
+
+def test_step_from_model():
     """Test that the results are all zeros when subtracting an image from itself."""
     im = make_imagemodel(10, 10)
     imprint = [im]
@@ -80,7 +131,7 @@ def test_step_match_background():
     assert np.all(result.data == 2.0)
 
 
-def test_step_match_background_mismatched_dither():
+def test_step_match_background_mismatched_dither(tmp_cwd):
     # Make science and imprint with mismatched background flags
     # and dither positions
     science = make_imagemodel(10, 10, value=3.0)
@@ -93,11 +144,36 @@ def test_step_match_background_mismatched_dither():
     imprint_sci.meta.observation.bkgdtarg = False
     imprint_sci.meta.dither.position_number = 1
 
-    result = ImprintStep.call(science, [imprint_bg, imprint_sci])
+    imprint_bg.save("imprint_bg.fits")
+    imprint_sci.save("imprint_sci.fits")
+
+    step = ImprintStep()
+    result = step.process(science, input_imprint_list="imprint_bg.fits,imprint_sci.fits")
 
     # The matching imprint is used
     assert result.meta.cal_step.imprint_subtract == "COMPLETE"
     assert np.all(result.data == 2.0)
+
+    # Also test other accepted imprint list input types
+
+    step2 = ImprintStep()
+    result2 = step2.process(science, input_imprint_list="imprint_sci.fits")
+    assert result2.meta.cal_step.imprint_subtract == "COMPLETE"
+    assert np.all(result2.data == 2.0)
+
+    step3 = ImprintStep()
+    step3.imprint_list = [imprint_bg, imprint_sci]
+    result3 = step3.process(science)
+    assert result3.meta.cal_step.imprint_subtract == "COMPLETE"
+    assert np.all(result3.data == 2.0)
+
+    step4 = ImprintStep()
+    step4.imprint_list = []
+    result4 = step4.process(science)
+    assert result4.meta.cal_step.imprint_subtract == "SKIPPED"
+
+    imprint_bg.close()
+    imprint_sci.close()
 
 
 def test_step_no_match():
