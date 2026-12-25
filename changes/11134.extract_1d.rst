@@ -1,0 +1,2 @@
+Use FITS-compatible units for surface brightness and background variances
+in spectra extracted from MIRI and NIRSpec IFU cubes.

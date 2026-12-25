@@ -357,6 +357,7 @@ def ifu_extract1d(
 
     spec.meta.wcs = spec_wcs.create_spectral_wcs(ra, dec, wavelength)
 
+    sb_var_units = "MJy^2 / sr^2"
     spec.spec_table.columns["wavelength"].unit = "um"
     spec.spec_table.columns["flux"].unit = "Jy"
     spec.spec_table.columns["flux_error"].unit = "Jy"
@@ -365,14 +366,14 @@ def ifu_extract1d(
     spec.spec_table.columns["flux_var_flat"].unit = "Jy^2"
     spec.spec_table.columns["surf_bright"].unit = "MJy/sr"
     spec.spec_table.columns["sb_error"].unit = "MJy/sr"
-    spec.spec_table.columns["sb_var_poisson"].unit = "(MJy/sr)^2"
-    spec.spec_table.columns["sb_var_rnoise"].unit = "(MJy/sr)^2"
-    spec.spec_table.columns["sb_var_flat"].unit = "(MJy/sr)^2"
+    spec.spec_table.columns["sb_var_poisson"].unit = sb_var_units
+    spec.spec_table.columns["sb_var_rnoise"].unit = sb_var_units
+    spec.spec_table.columns["sb_var_flat"].unit = sb_var_units
     spec.spec_table.columns["background"].unit = "MJy/sr"
     spec.spec_table.columns["bkgd_error"].unit = "MJy/sr"
-    spec.spec_table.columns["bkgd_var_poisson"].unit = "(MJy/sr)^2"
-    spec.spec_table.columns["bkgd_var_rnoise"].unit = "(MJy/sr)^2"
-    spec.spec_table.columns["bkgd_var_flat"].unit = "(MJy/sr)^2"
+    spec.spec_table.columns["bkgd_var_poisson"].unit = sb_var_units
+    spec.spec_table.columns["bkgd_var_rnoise"].unit = sb_var_units
+    spec.spec_table.columns["bkgd_var_flat"].unit = sb_var_units
     if input_model.meta.instrument.name == "MIRI":
         spec.spec_table.columns["rf_flux"].unit = "Jy"
         spec.spec_table.columns["rf_surf_bright"].unit = "MJy/sr"
