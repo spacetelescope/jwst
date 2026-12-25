@@ -217,6 +217,9 @@ that a user will make use of the FLUX column for point-source data and the
 SURF_BRIGHT column for an extended source, both columns are populated
 (except as mentioned above).
 
+For spectra extracted from MIRI and NIRSpec IFU cubes, the FITS table header
+gives the units of the ``SB_VAR_*`` and ``BKGD_VAR_*`` columns as ``MJy^2 / sr^2``.
+
 The ``extract_1d`` step collapses the input data from 2-D to 1-D by summing
 one or more rows (or columns, depending on the dispersion direction).
 A residual background may optionally be subtracted, in addition to any
