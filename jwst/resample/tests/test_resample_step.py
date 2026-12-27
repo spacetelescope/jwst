@@ -1049,6 +1049,14 @@ def test_build_nirspec_output_wcs(nirspec_cal_pair):
         compare_wcs_1.array_shape[1], compare_wcs_2.array_shape[1]
     )
 
+    # Right-edge half-pixel wavelength extrapolation should match the local slope
+    ny, n_lam = output_wcs.array_shape
+    lam_prev = output_wcs(n_lam - 2, ny // 2)[2]
+    lam_last = output_wcs(n_lam - 1, ny // 2)[2]
+    lam_right_edge = output_wcs(n_lam - 0.5, ny // 2)[2]
+    expected_right_edge = lam_last + 0.5 * (lam_last - lam_prev)
+    np.testing.assert_allclose(lam_right_edge, expected_right_edge, rtol=1e-6)
+
 
 def test_wcs_keywords(nircam_rate):
     """Make sure certain wcs keywords are removed after resample"""
