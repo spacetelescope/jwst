@@ -1,0 +1,1 @@
+Fixed the right-edge half-pixel wavelength extrapolation in ``build_nirspec_output_wcs`` so that it adds ``0.5 * slope`` to ``ref_lam[-1]`` instead of scaling ``slope`` by ``pixel_coord[-1] + 0.5``.
