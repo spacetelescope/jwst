@@ -150,12 +150,12 @@ class Main:
             pass
 
         # Determine mode of operation. Options are
-        #  1) Only specified candidates
-        #  2) Only discovered associations that do not match
-        #     candidate associations
-        #  3) Both discovered and all candidate associations.
+        #  1) Only specified candidates - asn_candidate_ids is not None
+        #  2) Discovered association candidates - discover is True
+        #  3) All candidates - all_candidates is True
+        # Default behavior defined below is to set all_candidates to True and discover to False
         if not parsed.discover and not parsed.all_candidates and parsed.asn_candidate_ids is None:
-            parsed.discover = True
+            parsed.discover = False
             parsed.all_candidates = True
 
     def generate(self):
