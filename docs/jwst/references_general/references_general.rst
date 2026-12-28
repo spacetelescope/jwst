@@ -502,7 +502,6 @@ S_EXTR1D    1-D spectral extraction
 S_EXTR2D    2-D spectral extraction
 S_FLAT      Flat field correction
 S_FRINGE    Fringe correction
-S_FRSTFR    MIRI first frame correction
 S_GANSCL    Gain scale correction
 S_GRPSCL    Group scale correction
 S_GUICDS    Guide mode CDS computation

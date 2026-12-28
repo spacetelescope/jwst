@@ -24,7 +24,6 @@ Package Index
    exp_to_source/index.rst
    extract_1d/index.rst
    extract_2d/index.rst
-   firstframe/index.rst
    flatfield/index.rst
    fringe/index.rst
    gain_scale/index.rst

@@ -1,6 +1,6 @@
 # automatically requests pull request reviews for files matching the given pattern; the last match takes precedence
 # https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
-# 
+#
 # pull requests are required to have at least 1 approval from one of the codeowners, as defined in the ruleset at https://github.com/spacetelescope/jwst/settings/rules/7657862
 # files defined without any usernames or teams will have NO codeowner
 
@@ -13,7 +13,7 @@
 # IN ADDITION to the code owners defined below, this repository ALSO requires
 # all changes to files in `/jwst/` to ALSO be approved by the maintainers team
 # as defined in the ruleset at https://github.com/spacetelescope/jwst/settings/rules/7657862
- 
+
 # steps and packages
 /jwst/adaptive_trace_model/ @spacetelescope/jwst-pipeline-maintainers @melanieclarke
 /jwst/ami/					@spacetelescope/jwst-pipeline-maintainers @emolter
@@ -36,7 +36,6 @@
 /jwst/exp_to_source/		@spacetelescope/jwst-pipeline-maintainers @penaguerrero @melanieclarke
 /jwst/extract_1d/			@spacetelescope/jwst-pipeline-maintainers @melanieclarke @emolter @jemorrison
 /jwst/extract_2d/			@spacetelescope/jwst-pipeline-maintainers @stscirij @tapastro
-/jwst/firstframe/			@spacetelescope/jwst-pipeline-maintainers @jemorrison
 /jwst/flatfield/			@spacetelescope/jwst-pipeline-maintainers @jemorrison @stscirij @melanieclarke
 /jwst/fringe/				@spacetelescope/jwst-pipeline-maintainers @jemorrison
 /jwst/gain_scale/			@spacetelescope/jwst-pipeline-maintainers @kmacdonald-stsci
@@ -55,7 +54,7 @@
 /jwst/pathloss/				@spacetelescope/jwst-pipeline-maintainers @stscirij @melanieclarke
 /jwst/persistence/			@spacetelescope/jwst-pipeline-maintainers @tapastro @kmacdonald-stsci
 /jwst/photom/				@spacetelescope/jwst-pipeline-maintainers @tapastro
-/jwst/picture_frame/		@spacetelescope/jwst-pipeline-maintainers @melanieclarke @stscirij 
+/jwst/picture_frame/		@spacetelescope/jwst-pipeline-maintainers @melanieclarke @stscirij
 /jwst/pipeline/				@spacetelescope/jwst-pipeline-maintainers @tapastro @melanieclarke @emolter
 /jwst/pixel_replace/		@spacetelescope/jwst-pipeline-maintainers @tapastro @melanieclarke
 /jwst/ramp_fitting/			@spacetelescope/jwst-pipeline-maintainers @kmacdonald-stsci

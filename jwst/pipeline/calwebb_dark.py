@@ -3,7 +3,6 @@ import logging
 
 from jwst.dq_init import dq_init_step
 from jwst.emicorr import emicorr_step
-from jwst.firstframe import firstframe_step
 
 # step imports
 from jwst.group_scale import group_scale_step
@@ -44,7 +43,6 @@ class DarkPipeline(Pipeline):
         "refpix": refpix_step.RefPixStep,
         "reset": reset_step.ResetStep,
         "rscd": rscd_step.RscdStep,
-        "firstframe": firstframe_step.FirstFrameStep,
         "lastframe": lastframe_step.LastFrameStep,
         "linearity": linearity_step.LinearityStep,
     }
@@ -80,7 +78,6 @@ class DarkPipeline(Pipeline):
             input_data = self.emicorr.run(input_data)
             input_data = self.saturation.run(input_data)
             input_data = self.ipc.run(input_data)
-            input_data = self.firstframe.run(input_data)
             input_data = self.lastframe.run(input_data)
             input_data = self.reset.run(input_data)
             input_data = self.linearity.run(input_data)

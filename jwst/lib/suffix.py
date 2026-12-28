@@ -128,8 +128,6 @@ _calculated_suffixes = {
     "extract2dstep",
     "extract_1d",
     "extract_2d",
-    "firstframe",
-    "firstframestep",
     "flat_field",
     "flatfieldstep",
     "fringe",
