@@ -10,13 +10,6 @@ subtracting a dedicated exposure taken with all MSA shutters closed and the
 IFU entrance aperture blocked.  These exposures are called "imprint" or "leakcal"
 images.
 
-The imprint subtraction step has two input parameters: the target exposure and a
-list of one or more imprint/leakcal exposures. When called as a standalone step, these
-arguments can be provided as either file names or JWST data models.  When the step is called
-in the context of the :ref:`calwebb_spec2 <calwebb_spec2>` pipeline, imprint/leakcal file
-names should be specified in the input ``spec2`` association file, labeled with the member
-type of "imprint".
-
 In the event that multiple imprint images are provided, the step uses the
 metadata of the target and imprint exposures to find the imprint exposure
 that matches the observation number (keyword "OBSERVTN"), dither pattern
@@ -34,8 +27,12 @@ currently used or modified.
 
 Input Data
 ----------
-When run as part of a Stage 2 pipeline, the imprint subtraction step takes as input a
-target exposure, to which the operation will be applied.
+The imprint subtraction step has two input parameters: the target exposure and a
+list of one or more imprint/leakcal exposures. When called as a standalone step, these
+arguments can be provided as either file names or JWST data models.  When the step is called
+in the context of the :ref:`calwebb_spec2 <calwebb_spec2>` pipeline, imprint/leakcal file
+names should be specified in the input ``spec2`` association file, labeled with the member
+type of "imprint".
 
 When run as a standalone step, the input may be specified either as filenames
 for appropriate intermediate products or as a filename for an association

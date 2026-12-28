@@ -131,7 +131,7 @@ def test_step_match_background():
     assert np.all(result.data == 2.0)
 
 
-def test_step_match_background_mismatched_dither(tmp_cwd):
+def test_step_match_background_mismatched_dither(tmp_cwd, caplog):
     # Make science and imprint with mismatched background flags
     # and dither positions
     science = make_imagemodel(10, 10, value=3.0)
@@ -167,10 +167,29 @@ def test_step_match_background_mismatched_dither(tmp_cwd):
     assert result3.meta.cal_step.imprint_subtract == "COMPLETE"
     assert np.all(result3.data == 2.0)
 
+    caplog.clear()
     step4 = ImprintStep()
     step4.imprint_list = []
     result4 = step4.process(science)
     assert result4.meta.cal_step.imprint_subtract == "SKIPPED"
+    assert "No imprint list provided" in caplog.text
+
+    step5 = ImprintStep()
+    result5 = step5.process(science, input_imprint_list="imprint_sci.fits,")
+    assert result5.meta.cal_step.imprint_subtract == "COMPLETE"
+    assert np.all(result5.data == 2.0)
+
+    caplog.clear()
+    step6 = ImprintStep()
+    result6 = step6.process(science, input_imprint_list=",")
+    assert result6.meta.cal_step.imprint_subtract == "SKIPPED"
+    assert "No imprint list provided" in caplog.text
+
+    caplog.clear()
+    step7 = ImprintStep()
+    result7 = step7.process(science, input_imprint_list="")
+    assert result7.meta.cal_step.imprint_subtract == "SKIPPED"
+    assert "No imprint list provided" in caplog.text
 
     imprint_bg.close()
     imprint_sci.close()
