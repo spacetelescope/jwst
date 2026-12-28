@@ -170,7 +170,13 @@ def run_spec3_wfss(spec3_wfss_asn, monkeypatch):
         if not all(isinstance(m, dm.WFSSMultiSpecModel) for m in input_model):
             raise TypeError("Input to make_wfss_multiexposure is not a list of WFSSMultiSpecModel")
         output_model = dm.WFSSMultiSpecModel()
-        output_model.spec.append(dm.WFSSSpecModel())
+
+        # Append two mock spectra with test s_regions
+        spec1 = dm.WFSSSpecModel()
+        spec1.s_region = "TEST 1"
+        spec2 = dm.WFSSSpecModel()
+        spec2.s_region = "TEST 2"
+        output_model.spec.extend([spec1, spec2])
         return output_model
 
     monkeypatch.setattr(
@@ -191,6 +197,10 @@ def test_spec3_wfss(run_spec3_wfss):
             x1d.spec[0].s_region
             == "POLYGON ICRS  247.901987783 30.174116268 247.864126916 30.158804440 247.846405241 30.190721550 247.852683427 30.193419510 247.851405241 30.195721550 247.888569817 30.211692493 247.906987783 30.179116268 247.900617472 30.176539964"
         )
+        n_spec = len(x1d.spec)
+        assert n_spec > 1
+        for i in range(1, n_spec):
+            assert x1d.spec[i].s_region is None
 
 
 def test_spec3_nrs_fs(tmp_cwd):
