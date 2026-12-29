@@ -202,7 +202,7 @@ def test_disperse_order_parallel_foreoptics(
         fore_context = nullcontext(None)
 
     sens_waves = np.linspace(1.708, 2.28, 100)
-    source_ids = np.unique(segmentation_map.data)[50:60]
+    source_ids = np.unique(segmentation_map.data)[1:11]
     images = []
     with fore_context as fore:
         for cores in (1, 2):
