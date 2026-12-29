@@ -16,7 +16,7 @@ _SENS_WAVES = np.linspace(1.708, 2.28, 100)
 _WMIN, _WMAX = _SENS_WAVES[0], _SENS_WAVES[-1]
 _NAXIS = (300, 500)
 _COORD_LIMITS = (0, _NAXIS[0] - 1, 0, _NAXIS[1] - 1)
-_SOURCE_ID = 50
+_SOURCE_ID = 1
 
 
 def _default_lambdas(grism_wcs, order=1, oversample_factor=2):
@@ -41,7 +41,7 @@ def test_disperse_oversample_same_result(grism_wcs, direct_image_with_gradient):
     order = 1
     flxs = np.array([[1.0]])
     band_wave = np.array([2.0])
-    source_id = np.array([50])
+    source_id = np.array([1])
     naxis = (300, 500)
     sens_waves = np.linspace(1.708, 2.28, 100)
     wmin, wmax = np.min(sens_waves), np.max(sens_waves)
@@ -87,7 +87,7 @@ def _disperse_one_pixel(fluxes, band_wavelengths, grism_wcs, direct_image_wcs, s
     """Run disperse() for a single pixel with unit sensitivity, returning the output image."""
     x0 = np.array([200.5])
     y0 = np.array([200.5])
-    source_id = np.array([50])
+    source_id = np.array([1])
     naxis = (300, 500)
     sens_waves = np.linspace(1.708, 2.28, 100)
     if sens_resp is None:
@@ -286,7 +286,7 @@ def test_disperse_with_trace_pdt_matches_exact(grism_wcs, direct_image_with_grad
     order = 1
     flxs = np.array([[1.0]])
     band_wave = np.array([2.0])
-    source_id = np.array([50])
+    source_id = np.array([1])
     direct_image_wcs = direct_image_with_gradient.meta.wcs
 
     trace_pdt = build_trace_pdt(grism_wcs, order, _WMIN, _WMAX, _COORD_LIMITS, spacing=20)
