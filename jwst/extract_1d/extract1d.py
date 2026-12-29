@@ -34,13 +34,15 @@ def build_coef_matrix(image, profiles_2d=None, profile_bg=None, weights=None, or
 
     Returns
     -------
-    matrix : ndarray, 3-D, float64
-        Design matrix for each pixel, shape (npixels, npar, npar)
-    vec : ndarray, 2-D, float64
-        Target vectors for the design matrix, shape (npixels, npar)
-    coefmatrix : ndarray, 3-D, float64
-        Matrix of coefficients for each parameter for each pixel,
+    matrix : ndarray of float64
+        3D design matrix for each pixel, shape (npixels, npar, npar)
+    vec : ndarray of float64
+        2D target vectors for the design matrix, shape (npixels, npar)
+    coefmatrix : ndarray of float64
+        3D matrix of coefficients for each parameter for each pixel,
         used to reconstruct the model fit.  Shape (npixels, npixels_y, npar)
+    coefmatrix_masked : ndarray of float63
+        Same as ``coefmatrix``, but unused pixels are set to zero.
     """
     if profiles_2d is None:
         profiles_2d = []
@@ -308,7 +310,7 @@ def _optimal_extract(
     result = build_coef_matrix(
         image, profiles_2d=profiles_2d, weights=weights, profile_bg=profile_bg, order=order
     )
-    matrix, vec, coefmatrix, coefmatrix_masked = result
+    matrix, _, coefmatrix, coefmatrix_masked = result
 
     # Don't try to solve equations with singular matrices.
     # Fluxes will be zero in these cases.  We will make them NaN later.

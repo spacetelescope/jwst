@@ -22,6 +22,7 @@ from jwst.lib.pipe_utils import match_nans_and_flags
 __all__ = [
     "fit_2d_spline_trace",
     "linear_oversample",
+    "median_crossdisp_profile",
     "fit_all_regions",
     "oversample_flux",
     "fit_and_oversample",
@@ -640,7 +641,7 @@ def linear_oversample(
     return os_data
 
 
-def _crossdisp_profile(data_slice, err_slice, alpha_slice):
+def median_crossdisp_profile(data_slice, err_slice, alpha_slice):
     """
     Collapse a spectral region along wavelengths to make a cross-dispersion profile.
 
@@ -841,7 +842,7 @@ def _fit_one_region(
     alpha_slice[indx] = alpha[indx]
 
     # Collapse the slit or slice along wavelength, to estimate peak flux and SNR
-    alpha_xdisp, flux_xdisp, err_xdisp, snr_xdisp = _crossdisp_profile(
+    alpha_xdisp, flux_xdisp, err_xdisp, snr_xdisp = median_crossdisp_profile(
         data_slice, err_slice, alpha_slice
     )
 
@@ -856,7 +857,7 @@ def _fit_one_region(
         _trim_edges(data_slice, alpha_slice, alpha_xdisp, err_xdisp, snr_xdisp)
 
         # Redo the collapsed profile after trimming
-        alpha_xdisp, flux_xdisp, err_xdisp, snr_xdisp = _crossdisp_profile(
+        alpha_xdisp, flux_xdisp, err_xdisp, snr_xdisp = median_crossdisp_profile(
             data_slice, err_slice, alpha_slice
         )
 
@@ -1285,7 +1286,7 @@ def _set_fit_kwargs(mode, detector, grating, xsize):
             # For LRS, start on the right and move to the left
             col_index = range(xsize - 1, -1, -1)
     else:
-        raise ValueError("Unknown detector")
+        raise ValueError(f"Unknown detector: {detector}")
 
     fit_kwargs = {
         "lrange": lrange,
@@ -1346,7 +1347,7 @@ def _set_oversample_kwargs(mode, detector):
         # Trimming ends is bad for MIRI, where dithers place point sources near the ends
         trim_ends = False
     else:
-        raise ValueError("Unknown detector")
+        raise ValueError(f"Unknown detector: {detector}")
 
     oversample_kwargs = {"pad": pad, "trim_ends": trim_ends, "require_ngood": require_ngood}
     return oversample_kwargs
@@ -1809,7 +1810,7 @@ def fit_and_oversample(
             region_map[np.isfinite(alpha_orig)] = 1
 
     else:
-        raise ValueError("Unknown detector")
+        raise ValueError(f"Unknown detector: {detector}")
 
     # For multiple integrations, fit the profile to the median image
     if nint > 1:

@@ -174,7 +174,7 @@ def location_from_wcs(input_model, slit, make_trace=True):
             xpos = slit.source_xpos
             ypos = slit.source_ypos
 
-        slit2det = wcs.get_transform("slit_frame", "detector")
+        slit2det = wcs.get_transform("slit_frame", wcs.available_frames[0])
         if "gwa" in wcs.available_frames:
             # Input is not resampled, wavelengths need to be meters
             _, location = slit2det(xpos, ypos, middle_wl * 1e-6)
@@ -256,7 +256,7 @@ def _nirspec_trace_from_wcs(shape, bounding_box, wcs_ref, source_xpos, source_yp
 
     # Calculate the wavelengths in the slit frame because they are in
     # meters for cal files and um for s2d files
-    d2s = wcs_ref.get_transform("detector", "slit_frame")
+    d2s = wcs_ref.get_transform(wcs_ref.available_frames[0], "slit_frame")
     _, _, slit_wavelength = d2s(x, y)
 
     # Make an initial array of wavelengths that will cover the wavelength range of the data
@@ -267,7 +267,7 @@ def _nirspec_trace_from_wcs(shape, bounding_box, wcs_ref, source_xpos, source_yp
 
     # Grab the wcs transform between the slit frame where we know the
     # source position and the detector frame
-    s2d = wcs_ref.get_transform("slit_frame", "detector")
+    s2d = wcs_ref.get_transform("slit_frame", wcs_ref.available_frames[0])
 
     # Calculate the expected center of the source trace
     trace_x, trace_y = s2d(pos_x, pos_y, wave_vals)
@@ -388,7 +388,7 @@ def trace_from_wcs(exp_type, shape, bounding_box, wcs_ref, source_x, source_y, d
         source_ra, source_dec, _ = wcs_ref(source_x, source_y)
         trace = _miri_trace_from_wcs(shape, bounding_box, wcs_ref, source_ra, source_dec)
     elif exp_type.startswith("NRS"):
-        d2s = wcs_ref.get_transform("detector", "slit_frame")
+        d2s = wcs_ref.get_transform(wcs_ref.available_frames[0], "slit_frame")
         source_xpos, source_ypos, _ = d2s(source_x, source_y)
         trace = _nirspec_trace_from_wcs(shape, bounding_box, wcs_ref, source_xpos, source_ypos)
     else:
@@ -485,7 +485,7 @@ def _nod_pair_from_slitpos(input_model, middle_wl):
     xpos = input_model.source_xpos
     ypos = -input_model.source_ypos
     wcs = input_model.meta.wcs
-    slit2det = wcs.get_transform("slit_frame", "detector")
+    slit2det = wcs.get_transform("slit_frame", wcs.available_frames[0])
     if "gwa" in wcs.available_frames:
         # Input is not resampled, wavelengths need to be meters
         _, location = slit2det(xpos, ypos, middle_wl * 1e-6)

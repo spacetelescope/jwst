@@ -58,6 +58,8 @@ def extract_defaults():
         "use_source_posn": False,
         "model_nod_pair": False,
         "optimize_psf_location": False,
+        "use_trace_model": False,
+        "median_profile": False,
         "xstart": 0,
         "xstop": 49,
         "ystart": 0,
@@ -1148,17 +1150,18 @@ def test_define_aperture_optimal(mock_miri_lrs_fs, extract_defaults, psf_referen
     assert bg_profile is None
     assert nod_profile is None
 
-    # profile is normalized along cross-dispersion
-    assert_allclose(np.sum(profile, axis=1), 1.0)
-
     # trace is centered on 24.0, near the center of the slit,
     # and the psf data has the same size as the array (50x50),
     # so most of the psf is included
     npix = 49
     assert_equal(np.sum(profile != 0, axis=1), npix)
 
+    # input profile is normalized along cross-dispersion,
+    # so each pixel has value 1/50.  Sum of the shifted profile is 49/50.
+    assert_allclose(np.sum(profile, axis=1), npix / 50)
+
     # psf is uniform when in range, 0 otherwise
-    assert_allclose(profile[:, :npix], 1 / npix)
+    assert_allclose(profile[:, :npix], 1 / 50)
     assert_allclose(profile[:, npix:], 0.0)
 
 
@@ -1196,24 +1199,25 @@ def test_define_aperture_optimal_with_nod(
     assert bg_profile is None
     assert nod_profile is not None
 
-    # profiles are normalized along cross-dispersion,
-    # nod profile is negative
-    assert_allclose(np.sum(profile, axis=1), 1.0)
-    assert_allclose(np.sum(nod_profile, axis=1), -1.0)
+    # Input PSF is normalized along cross-dispersion
+    # Each shifted profile has roughly half the total
+    # flux; the nod profile is negative.
+    npix = 26
+    assert_allclose(np.sum(profile, axis=1), npix / 50)
+    assert_allclose(np.sum(nod_profile, axis=1), -npix / 50)
 
     # positive trace is centered on 1.0, negative trace on
     # 48.0, array size is 50.
-    npix = 26
     assert_equal(np.sum(profile != 0, axis=1), npix)
     assert_equal(np.sum(nod_profile != 0, axis=1), npix)
 
     # psf is uniform when in range, 0 otherwise
-    assert_allclose(profile[:, :npix], 1 / npix)
+    assert_allclose(profile[:, :npix], 1 / 50)
     assert_allclose(profile[:, npix:], 0.0)
 
     # nod profile is the same, but negative, and at the other
     # end of the array
-    assert_allclose(nod_profile[:, -npix:], -1 / npix)
+    assert_allclose(nod_profile[:, -npix:], -1 / 50)
     assert_allclose(nod_profile[:, :-npix], 0.0)
 
 
@@ -1810,7 +1814,7 @@ def test_run_extract1d_optimal_no_psf(mock_miri_lrs_fs, log_watcher):
     model.meta.target.source_type = "POINT"
 
     # Optimal extraction is turned off if there is no psf file provided
-    watcher = log_watcher("jwst.extract_1d.extract", message="Optimal extraction is not available")
+    watcher = log_watcher("jwst.extract_1d.extract", message="Defaulting to box")
     output_model, _, _, _ = ex.run_extract1d(model, extraction_type="optimal")
     watcher.assert_seen()
 

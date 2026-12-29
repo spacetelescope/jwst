@@ -176,6 +176,8 @@ def get_extract_parameters(
     position_offset=0.0,
     model_nod_pair=False,
     optimize_psf_location=False,
+    use_trace_model=False,
+    median_profile=False,
     extraction_type="box",
     psf_ref_name="N/A",
 ):
@@ -240,9 +242,19 @@ def get_extract_parameters(
         trace from nod subtraction will be modeled alongside the positive
         source, if possible.
     optimize_psf_location : bool
-        If `True`, and if ``extraction_type`` is 'optimal', then the source
+        If `True` and ``extraction_type`` is 'optimal', then the source
         location will be optimized, via iterative comparisons of the scene
         model with the input data.
+    use_trace_model : bool, optional
+        If `True` and ``extraction_type`` is 'optimal' and a ``trace_model``
+        attribute is present in the data, the trace model will be directly used
+        as the PSF profile instead of any reference file provided.
+    median_profile : bool, optional
+        If `True`, a median profile will be constructed from the input PSF
+        reference data and used instead of the full wavelength-dependent model.
+        This may be useful in the case of trace models constructed from the
+        data with poor signal-to-noise in some regions of the spectrum. Ignored
+        if the input PSF reference is a `~stdatamodels.jwst.datamodels.SpecPsfModel`.
     extraction_type : str, optional
         Extraction type ('box' or 'optimal').  Optimal extraction is
         only available if ``psf_ref_name`` is not 'N/A'.  If set to None,
@@ -279,6 +291,8 @@ def get_extract_parameters(
         extract_params["position_offset"] = 0.0
         extract_params["model_nod_pair"] = False
         extract_params["optimize_psf_location"] = False
+        extract_params["use_trace_model"] = False
+        extract_params["median_profile"] = False
         extract_params["psf"] = "N/A"
         extract_params["independent_var"] = "pixel"
         extract_params["trace"] = None
@@ -406,11 +420,17 @@ def get_extract_parameters(
 
                     extract_params["psf"] = psf_ref_name
                     extract_params["optimize_psf_location"] = optimize_psf_location
+                    extract_params["use_trace_model"] = use_trace_model
+                    extract_params["median_profile"] = median_profile
                     extract_params["model_nod_pair"] = model_nod_pair
 
                     # Check for a valid PSF file
                     extraction_type = str(extraction_type).lower()
-                    if extract_params["psf"] == "N/A" and extraction_type != "box":
+                    if (
+                        extract_params["psf"] == "N/A"
+                        and extraction_type != "box"
+                        and not use_trace_model
+                    ):
                         log.warning("No PSF file available. Setting extraction type to 'box'.")
                         extraction_type = "box"
 
@@ -1231,6 +1251,7 @@ def define_aperture(input_model, slit, extract_params, exp_type):
     # Make a spatial profile, including source shifts if necessary
     nod_profile = None
     if extract_params["extraction_type"] == "optimal":
+        oversample = input_model.meta.resample.pixel_scale_ratio
         profiles, lower_limit, upper_limit = psf_profile(
             data_model,
             extract_params["trace"],
@@ -1238,6 +1259,9 @@ def define_aperture(input_model, slit, extract_params, exp_type):
             extract_params["psf"],
             model_nod_pair=extract_params["model_nod_pair"],
             optimize_shifts=extract_params["optimize_psf_location"],
+            use_trace_model=extract_params["use_trace_model"],
+            median_profile=extract_params["median_profile"],
+            oversample=oversample,
         )
         if len(profiles) > 1:
             profile, nod_profile = profiles
@@ -1930,15 +1954,23 @@ def create_extraction(
         # Record aperture limits as x/y start/stop values
         lower_limit, upper_limit, left_limit, right_limit = limits
         if spec.dispersion_direction == HORIZONTAL:
-            spec.extraction_xstart = left_limit + 1
-            spec.extraction_xstop = right_limit + 1
-            spec.extraction_ystart = lower_limit + 1
-            spec.extraction_ystop = upper_limit + 1
+            if left_limit is not None:
+                spec.extraction_xstart = left_limit + 1
+            if right_limit is not None:
+                spec.extraction_xstop = right_limit + 1
+            if lower_limit is not None:
+                spec.extraction_ystart = lower_limit + 1
+            if upper_limit is not None:
+                spec.extraction_ystop = upper_limit + 1
         else:
-            spec.extraction_xstart = lower_limit + 1
-            spec.extraction_xstop = upper_limit + 1
-            spec.extraction_ystart = left_limit + 1
-            spec.extraction_ystop = right_limit + 1
+            if lower_limit is not None:
+                spec.extraction_xstart = lower_limit + 1
+            if upper_limit is not None:
+                spec.extraction_xstop = upper_limit + 1
+            if left_limit is not None:
+                spec.extraction_ystart = left_limit + 1
+            if right_limit is not None:
+                spec.extraction_ystop = right_limit + 1
 
         # Set a standardized source type
         if is_point_source:
@@ -2094,6 +2126,8 @@ def run_extract1d(
     position_offset=0.0,
     model_nod_pair=False,
     optimize_psf_location=True,
+    use_trace_model=False,
+    median_profile=False,
     save_profile=False,
     save_scene_model=False,
     save_residual_image=False,
@@ -2148,9 +2182,19 @@ def run_extract1d(
         input data has been background subtracted and the dither pattern
         indicates that only 2 nods were used.
     optimize_psf_location : bool
-        If `True`, and if ``extraction_type`` is 'optimal', then the source
+        If `True` and ``extraction_type`` is 'optimal', then the source
         location will be optimized, via iterative comparisons of the scene
         model with the input data.
+    use_trace_model : bool, optional
+        If `True` and ``extraction_type`` is 'optimal' and a ``trace_model`` attribute
+        is present in the data, the trace model will be directly used as the PSF
+        profile instead of any reference file provided.
+    median_profile : bool, optional
+        If `True`, a median profile will be constructed from the input PSF
+        reference data and used instead of the full wavelength-dependent model.
+        This may be useful in the case of trace models constructed from the
+        data with poor signal-to-noise in some regions of the spectrum. Ignored
+        if the input PSF reference is a `~stdatamodels.jwst.datamodels.SpecPsfModel`.
     save_profile : bool
         If `True`, the spatial profiles created for the input model will be returned
         as `~stdatamodels.jwst.datamodels.ImageModel`.
@@ -2211,9 +2255,9 @@ def run_extract1d(
     extract_ref_dict = read_extract1d_ref(extract_ref_name)
 
     # Check for non-null PSF reference file
-    if psf_ref_name == "N/A":
+    if psf_ref_name == "N/A" and not use_trace_model:
         if extraction_type != "box":
-            log.warning(f"Optimal extraction is not available for EXP_TYPE {exp_type}")
+            log.warning(f"No PSF file provided for EXP_TYPE {exp_type}")
             log.warning("Defaulting to box extraction.")
             extraction_type = "box"
 
@@ -2295,6 +2339,8 @@ def run_extract1d(
                     position_offset=position_offset,
                     model_nod_pair=model_nod_pair,
                     optimize_psf_location=optimize_psf_location,
+                    use_trace_model=use_trace_model,
+                    median_profile=median_profile,
                 )
             except ContinueError:
                 continue
@@ -2368,6 +2414,8 @@ def run_extract1d(
                     position_offset=position_offset,
                     model_nod_pair=model_nod_pair,
                     optimize_psf_location=optimize_psf_location,
+                    use_trace_model=use_trace_model,
+                    median_profile=median_profile,
                 )
             except ContinueError:
                 pass
