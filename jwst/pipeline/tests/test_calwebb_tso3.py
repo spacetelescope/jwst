@@ -5,12 +5,12 @@ import stdatamodels.jwst.datamodels as dm
 
 from jwst.associations.asn_from_list import asn_from_list
 from jwst.datamodels import ModelContainer
-from jwst.extract_1d.tests.helpers import (
-    mock_niriss_soss_96_func,
-    mock_niriss_soss_full_func,
-    mock_niriss_soss_superstripe_func,
-)
 from jwst.pipeline.calwebb_tso3 import Tso3Pipeline
+from jwst.tests.spec_cal_mock_wcs_helpers import (
+    niriss_soss_full_mock_wcs,
+    niriss_soss_sub96_mock_wcs,
+    niriss_soss_superstripe_mock_wcs,
+)
 
 
 def niriss_soss_tso(subarray="SUBSTRIP96"):
@@ -29,11 +29,11 @@ def niriss_soss_tso(subarray="SUBSTRIP96"):
         An open model with just enough metadata to run through tso3.
     """
     if subarray == "FULL":
-        input_model = mock_niriss_soss_full_func()
+        input_model = niriss_soss_full_mock_wcs()
     elif "STRIPE" in subarray:
-        input_model = mock_niriss_soss_superstripe_func()
+        input_model = niriss_soss_superstripe_mock_wcs()
     else:
-        input_model = mock_niriss_soss_96_func()
+        input_model = niriss_soss_sub96_mock_wcs()
     input_model.meta.wcs = None
     input_model.meta.wcsinfo.s_region = "POLYGON ICRS 0 0 0 1 1 1 1 0"
     input_model.meta.visit.tsovisit = True
