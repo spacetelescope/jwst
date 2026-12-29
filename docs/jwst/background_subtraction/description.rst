@@ -45,22 +45,25 @@ WCS and the source catalog name in the ``SCATFILE`` FITS header keyword.  It can
 association file that contains the intermediate exposure filename and a source catalog.
 For example, if the following contents are stored in a file called ``bkg_sub_asn.json``::
 
-        {"products": [
+    {
+      "products": [
+        {
+          "name": "wfss_exp_001",
+          "members": [
             {
-            "name": "wfss_exp_001",
-            "members": [
-                {
-                    "expname": "wfss_exp_001_assignwcsstep.fits",
-                    "exptype": "science",
-                },
-                {
-                    "expname": "image_exp_001_cat.ecsv",
-                    "exptype": "sourcecat"
-                }
-            ]
+              "expname": "wfss_exp_001_assignwcsstep.fits",
+              "exptype": "science"
+            },
+            {
+              "expname": "image_exp_001_cat.ecsv",
+              "exptype": "sourcecat"
+            }
+          ]
         }
+      ]
+    }
 
-then the background step can be run on the target exposure ``wfss_exp_001`` as::
+Then, the background step can be run on the target exposure ``wfss_exp_001`` as::
 
     strun bkg_subtract bkg_sub_asn.json
 
