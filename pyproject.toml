@@ -32,7 +32,7 @@ dependencies = [
     # "stdatamodels>=6.1.1,<6.2",
     "stdatamodels @ git+https://github.com/spacetelescope/stdatamodels.git@main",
     "stcal>=1.22.0,<2",
-    "stpipe>=2.0.0,<3",
+    "stpipe @ git+https://github.com/pllim/stpipe.git@grand-path-auto",
     "synphot>=1.6",
     "tweakwcs>=0.9.3,<0.11",
     "packaging>=24.0",

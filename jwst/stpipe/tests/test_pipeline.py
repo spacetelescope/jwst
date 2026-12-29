@@ -114,6 +114,18 @@ def test_pipeline_from_config_file(tmp_cwd):
     pipe.run()
 
 
+def test_pipeline_from_config_path(tmp_cwd):
+    config_file_path = Path(
+        get_pkg_data_filename("steps/python_pipeline.cfg", package="jwst.stpipe.tests")
+    )
+    pipe = Pipeline.from_config_file(config_file_path)
+
+    assert pipe.flat_field.threshold == 42.0
+    assert pipe.flat_field.multiplier == 2.0
+
+    pipe.run()
+
+
 def test_pipeline_python(tmp_cwd):
     steps = {"flat_field": {"threshold": 42.0}}
 
