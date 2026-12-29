@@ -1179,7 +1179,7 @@ def test_define_aperture_optimal_with_nod(
         return 1, 7.25, 1.0, np.ones(model.data.shape[0])
 
     def mock_nod_2(*args, **kwargs):
-        return 48.0
+        return [48.0]
 
     monkeypatch.setattr(ex, "location_from_wcs", mock_nod_1)
     monkeypatch.setattr(pp, "nod_pair_location", mock_nod_2)
@@ -1195,6 +1195,8 @@ def test_define_aperture_optimal_with_nod(
 
     assert bg_profile is None
     assert nod_profile is not None
+    assert len(nod_profile) == 1
+    nod_profile = nod_profile[0]
 
     # profiles are normalized along cross-dispersion,
     # nod profile is negative
@@ -1382,7 +1384,7 @@ def test_extract_one_slit_optimal_horizontal(
     extract_defaults["extraction_type"] = "optimal"
 
     result = ex.extract_one_slit(
-        model, -1, nod_profile, None, negative_nod_profile, extract_defaults
+        model, -1, nod_profile, None, [negative_nod_profile], extract_defaults
     )
 
     # flux and variances are nonzero
@@ -1413,7 +1415,7 @@ def test_extract_one_slit_optimal_vertical(
     extract_defaults["extraction_type"] = "optimal"
 
     result = ex.extract_one_slit(
-        model, -1, nod_profile, None, negative_nod_profile, extract_defaults
+        model, -1, nod_profile, None, [negative_nod_profile], extract_defaults
     )
 
     # flux and variances are nonzero
@@ -1622,7 +1624,7 @@ def test_create_extraction_optimal(monkeypatch, create_extraction_inputs, psf_re
         return 1, 7.25, 1.0, np.ones(model.data.shape[0])
 
     def mock_nod_2(*args, **kwargs):
-        return 48.0
+        return [48.0]
 
     monkeypatch.setattr(ex, "location_from_wcs", mock_nod_1)
     monkeypatch.setattr(pp, "nod_pair_location", mock_nod_2)

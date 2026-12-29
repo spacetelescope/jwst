@@ -15,8 +15,6 @@ HORIZONTAL = 1
 VERTICAL = 2
 """Dispersion direction, predominantly horizontal or vertical."""
 
-NOD_PAIR_PATTERN = ["ALONG-SLIT-NOD", "2-POINT-NOD"]
-
 
 def open_psf(psf_refname, slit_name):
     """
@@ -95,15 +93,15 @@ def _make_cutout_profile(
     extra_shift : float, optional
         An extra shift for the primary trace location, to be added to the
         cross-dispersion indices.
-    nod_offset : float, optional
-        If not None, a negative trace is added to the spatial profile,
+    nod_offset : list of float, optional
+        If not None, negative traces are added to the spatial profile,
         with a cross-dispersion shift of ``nod_offset``.
 
     Returns
     -------
     profiles : list of ndarray of float
         2D spatial profiles containing the primary trace and, optionally,
-        a negative trace for a nod pair.  The profiles are normalized along
+        negative trace for nod pairs.  The profiles are normalized along
         the cross-dispersion axis.
     """
     # Add an extra spatial shift to the primary trace
@@ -124,19 +122,23 @@ def _make_cutout_profile(
     if nod_offset is None:
         return [sprofile]
 
-    # Make an additional profile for the negative nod if desired
-    if dispaxis == HORIZONTAL:
-        ymap += psf_subpix * nod_offset
-    else:
-        xmap += psf_subpix * nod_offset
+    # Make additional profiles for the negative nods if desired
+    profiles = [sprofile]
+    for nod in nod_offset:
+        if dispaxis == HORIZONTAL:
+            ymap_nod = ymap + psf_subpix * nod
+            coord = [ymap_nod[is_finite], xmap[is_finite]]
+        else:
+            xmap_nod = xmap + psf_subpix * nod
+            coord = [ymap[is_finite], xmap_nod[is_finite]]
 
-    nod_profile = np.full(ymap.shape, np.nan)
-    nod_profile[is_finite] = ndimage.map_coordinates(
-        psf_data, [ymap[is_finite], xmap[is_finite]], order=1
-    )
-    _normalize_profile(nod_profile, dispaxis)
+        nod_profile = np.full(ymap.shape, np.nan)
+        nod_profile[is_finite] = ndimage.map_coordinates(psf_data, coord, order=1)
+        _normalize_profile(nod_profile, dispaxis)
 
-    return [sprofile, nod_profile * -1]
+        profiles.append(nod_profile * -1)
+
+    return profiles
 
 
 def _profile_residual(
@@ -180,7 +182,7 @@ def _profile_residual(
         The residual value to minimize.
     """
     if len(shifts_to_optimize) > 1:
-        nod_offset = shifts_to_optimize[1]
+        nod_offset = shifts_to_optimize[1:]
     else:
         nod_offset = None
     sprofiles = _make_cutout_profile(
@@ -213,7 +215,13 @@ def _profile_residual(
 
 
 def psf_profile(
-    input_model, trace, wl_array, psf_ref_name, optimize_shifts=True, model_nod_pair=True
+    input_model,
+    trace,
+    wl_array,
+    psf_ref_name,
+    optimize_shifts=True,
+    model_nod_pair=True,
+    nod_offsets=None,
 ):
     """
     Create a spatial profile from a PSF reference.
@@ -249,6 +257,9 @@ def psf_profile(
         If `True`, and if background subtraction has taken place, a negative
         PSF will be modeled at the mirrored spatial location of the positive
         trace.
+    nod_offsets : tuple of list of float or None
+        Dither offsets for subtracted exposures, as ``(x_offsets, y_offsets)``.
+        X and Y offsets are lists of floating point values, matching in length.
 
     Returns
     -------
@@ -330,23 +341,21 @@ def psf_profile(
     nod_offset = None
     if model_nod_pair:
         nod_subtracted = str(input_model.meta.cal_step.bkg_subtract) == "COMPLETE"
-        pattype_ok = str(input_model.meta.dither.primary_type) in NOD_PAIR_PATTERN
         if not nod_subtracted:
             log.info("Input data was not nod-subtracted. A negative trace will not be modeled.")
-        elif not pattype_ok:
-            log.info("Input data was not a two-point nod. A negative trace will not be modeled.")
         else:
-            nod_center = nod_pair_location(input_model, middle_wl)
-            if np.isnan(nod_center) or (np.abs(location - nod_center) < 2):
-                log.warning("Nod center could not be estimated from the WCS.")
-                log.warning("The negative nod will not be modeled.")
+            nod_centers = nod_pair_location(input_model, middle_wl, nod_offsets)
+            if len(nod_centers) == 0:
+                log.warning("Nod centers could not be estimated from the WCS.")
+                log.warning("Negative nods will not be modeled.")
             else:
+                log.debug("Expected nod centers: %s", ", ".join([f"{n:.2f}" for n in nod_centers]))
                 if not optimize_shifts:
                     log.warning("Negative nod locations are currently approximations only.")
                     log.warning(
                         "PSF location optimization is recommended when negative nods are modeled."
                     )
-                nod_offset = location - nod_center
+                nod_offset = location - nod_centers
 
     # Get an index grid for the data cutout
     cutout_shape = cutout.shape
@@ -360,39 +369,54 @@ def psf_profile(
         psf_shift = psf_model.center_row - (psf_location * psf_subpix)
         xidx = wave_idx
         yidx = _y * psf_subpix + psf_shift
+        nxd = cutout_shape[0]
     else:
         psf_shift = psf_model.center_col - (psf_location * psf_subpix)
         xidx = _x * psf_subpix + psf_shift[:, None]
         yidx = wave_idx
+        nxd = cutout_shape[1]
 
     # If desired, add additional spatial shifts to the starting locations of
     # the primary trace (and negative nod pair trace if necessary)
     if optimize_shifts:
         log.info("Optimizing trace locations")
-        if nod_offset is None:
+        positive_bounds = (-nxd / 2, nxd / 2)
+        if nod_offset is None or len(nod_offset) > 1:
+            # Optimize only the overall shift in the case of no nods or more than 1 nod.
+            # Allowing all nods to vary independently tends to be too many free parameters.
             (extra_shift,) = optimize.minimize(
                 _profile_residual,
                 [0.0],
                 (cutout, cutout_var, xidx, yidx, psf_subpix, psf_model.data, dispaxis),
                 method="Nelder-Mead",
+                bounds=(positive_bounds,),
             ).x
         else:
-            extra_shift, nod_offset = optimize.minimize(
+            # In the case of a single nod, allow it to shift independently,
+            # but only vary by a few pixels
+            # TODO: bounds tuple here could be simplified since there's only one nod
+            #  expected; leaving it for now in case it turns out to be useful to
+            #  optimize for >1 nod.
+            log.debug("Starting offsets: %s", ", ".join([f"{n:.2f}" for n in nod_offset]))
+            negative_bounds = tuple(zip(nod_offset - 3, nod_offset + 3, strict=True))
+            bounds = (positive_bounds,) + negative_bounds
+            extra_shift, *nod_offset = optimize.minimize(
                 _profile_residual,
-                [0.0, nod_offset],
+                [0.0, *nod_offset],
                 (cutout, cutout_var, xidx, yidx, psf_subpix, psf_model.data, dispaxis),
                 method="Nelder-Mead",
+                bounds=bounds,
             ).x
+            log.debug("Optimized offsets: %s", ", ".join([f"{n:.2f}" for n in nod_offset]))
+
         location -= extra_shift
     else:
         extra_shift = 0.0
 
     log.info(f"Centering profile on spectrum at {location:.2f}, wavelength {middle_wl:.2f}")
     if nod_offset is not None:
-        log.info(
-            f"Also modeling a negative trace at {location - nod_offset:.2f} "
-            f"(offset: {nod_offset:.2f})"
-        )
+        nod_str = ", ".join([f"{location - n:.2f}" for n in nod_offset])
+        log.info("Also modeling negative trace(s) at %s", nod_str)
 
     # Make a spatial profile from the shifted PSF data
     sprofiles = _make_cutout_profile(

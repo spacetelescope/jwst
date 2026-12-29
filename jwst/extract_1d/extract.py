@@ -1231,6 +1231,10 @@ def define_aperture(input_model, slit, extract_params, exp_type):
     # Make a spatial profile, including source shifts if necessary
     nod_profile = None
     if extract_params["extraction_type"] == "optimal":
+        nod_offsets = (
+            input_model.meta.background.nod_x_offsets,
+            input_model.meta.background.nod_y_offsets,
+        )
         profiles, lower_limit, upper_limit = psf_profile(
             data_model,
             extract_params["trace"],
@@ -1238,9 +1242,10 @@ def define_aperture(input_model, slit, extract_params, exp_type):
             extract_params["psf"],
             model_nod_pair=extract_params["model_nod_pair"],
             optimize_shifts=extract_params["optimize_psf_location"],
+            nod_offsets=nod_offsets,
         )
         if len(profiles) > 1:
-            profile, nod_profile = profiles
+            profile, nod_profile = profiles[0], profiles[1:]
         else:
             profile = profiles[0]
     else:
@@ -1251,7 +1256,8 @@ def define_aperture(input_model, slit, extract_params, exp_type):
     # Make sure profile weights are zero where wavelengths are invalid
     profile[~np.isfinite(wl_array)] = 0.0
     if nod_profile is not None:
-        nod_profile[~np.isfinite(wl_array)] = 0.0
+        for prof in nod_profile:
+            prof[~np.isfinite(wl_array)] = 0.0
 
     # Get the effective left and right limits from the profile weights
     nonzero_weight = np.where(np.sum(profile, axis=extract_params["dispaxis"] - 1) > 0)[0]
@@ -1411,7 +1417,7 @@ def extract_one_slit(
     if extract_params["dispaxis"] == HORIZONTAL:
         bg_profile_view = bg_profile
         if nod_profile is not None:
-            profiles = [profile, nod_profile]
+            profiles = [profile, *nod_profile]
         else:
             profiles = [profile]
     else:
@@ -1424,7 +1430,7 @@ def extract_one_slit(
         else:
             bg_profile_view = None
         if nod_profile is not None:
-            profiles = [profile.T, nod_profile.T]
+            profiles = [profile.T] + [prof.T for prof in nod_profile]
         else:
             profiles = [profile.T]
 
@@ -1671,7 +1677,7 @@ def create_extraction(
     # Save the profile if desired
     if save_profile:
         if nod_profile is not None:
-            profile_model = datamodels.ImageModel(profile + nod_profile)
+            profile_model = datamodels.ImageModel(np.sum([profile] + nod_profile, axis=0))
         else:
             profile_model = datamodels.ImageModel(profile)
         profile_model.update(input_model, only="PRIMARY")

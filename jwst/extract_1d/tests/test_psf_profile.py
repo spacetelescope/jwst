@@ -125,7 +125,7 @@ def test_make_cutout_profile_with_nod(psf_reference, dispaxis):
 
     offset = 2
     profiles = pp._make_cutout_profile(
-        xidx, yidx, psf_subpix, psf_aper.data, dispaxis, nod_offset=offset
+        xidx, yidx, psf_subpix, psf_aper.data, dispaxis, nod_offset=[offset]
     )
     assert len(profiles) == 2
     source, nod = profiles
@@ -160,7 +160,7 @@ def test_profile_residual(psf_reference, dispaxis):
     data = np.full(data_shape, 1.0)
     var = np.full(data_shape, 0.01)
 
-    param = [0, None]
+    param = [0]
     residual = pp._profile_residual(
         param, data, var, xidx, yidx, psf_subpix, psf_aper.data, dispaxis, fit_bkg=False
     )
@@ -179,7 +179,7 @@ def test_profile_residual_with_bkg(psf_reference, dispaxis):
     data = np.full(data_shape, 1.0)
     var = np.full(data_shape, 0.01)
 
-    param = [0, None]
+    param = [0]
     residual = pp._profile_residual(
         param, data, var, xidx, yidx, psf_subpix, psf_aper.data, dispaxis, fit_bkg=True
     )
@@ -267,7 +267,7 @@ def test_psf_profile_model_nod(monkeypatch, mock_miri_lrs_fs, psf_reference_file
 
     # mock a nod position at the opposite end of the array
     def mock_nod(*args, **kwargs):
-        return 48.0
+        return [48.0]
 
     monkeypatch.setattr(pp, "nod_pair_location", mock_nod)
 
@@ -336,7 +336,9 @@ def test_psf_profile_model_nod_wrong_pattern(mock_miri_lrs_fs, psf_reference_fil
     yidx, xidx = np.mgrid[: data_shape[0], : data_shape[1]]
     _, _, wl_array = model.meta.wcs(xidx, yidx)
 
-    watcher = log_watcher("jwst.extract_1d.psf_profile", message="data was not a two-point nod")
+    watcher = log_watcher(
+        "jwst.extract_1d.psf_profile", message="Nod centers could not be estimated"
+    )
     profiles, lower, upper = pp.psf_profile(
         model, trace, wl_array, psf_reference_file, optimize_shifts=False, model_nod_pair=True
     )
@@ -357,7 +359,7 @@ def test_psf_profile_model_nod_bad_position(mock_miri_lrs_fs, psf_reference_file
     _, _, wl_array = model.meta.wcs(xidx, yidx)
 
     watcher = log_watcher(
-        "jwst.extract_1d.psf_profile", message="Nod center could not be estimated"
+        "jwst.extract_1d.psf_profile", message="Nod centers could not be estimated"
     )
     profiles, lower, upper = pp.psf_profile(
         model, trace, wl_array, psf_reference_file, optimize_shifts=False, model_nod_pair=True
@@ -407,8 +409,9 @@ def test_psf_profile_optimize(
 
 @pytest.mark.parametrize("start_offset", [0.0, 0.1, 2.0, -1.0])
 def test_psf_profile_optimize_with_nod(
-    monkeypatch, mock_miri_lrs_fs, psf_reference_file_with_source, start_offset, log_watcher
+    caplog, monkeypatch, mock_miri_lrs_fs, psf_reference_file_with_source, start_offset
 ):
+    caplog.set_level("DEBUG", "jwst")
     model = mock_miri_lrs_fs
     data_shape = model.data.shape
 
@@ -425,7 +428,7 @@ def test_psf_profile_optimize_with_nod(
     # mock a nod position at the opposite end of the array,
     # with an extra offset from truth, and also from the trace
     def mock_nod(*args, **kwargs):
-        return 39.5 + start_offset + 0.1
+        return [39.5 + start_offset + 0.1]
 
     monkeypatch.setattr(pp, "nod_pair_location", mock_nod)
 
@@ -438,9 +441,6 @@ def test_psf_profile_optimize_with_nod(
     yidx, xidx = np.mgrid[: data_shape[0], : data_shape[1]]
     _, _, wl_array = model.meta.wcs(xidx, yidx)
 
-    watcher = log_watcher(
-        "jwst.extract_1d.psf_profile", message="Also modeling a negative trace at 39.50"
-    )
     profiles, lower, upper = pp.psf_profile(
         model,
         trace,
@@ -449,7 +449,7 @@ def test_psf_profile_optimize_with_nod(
         optimize_shifts=True,
         model_nod_pair=True,
     )
-    watcher.assert_seen()
+    assert "Also modeling negative trace(s) at 39.50" in caplog.text
 
     # profile is centered at 10
     source, nod = profiles
