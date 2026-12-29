@@ -1,1 +1,1 @@
-For optimal extraction, normalize the reference PSF before shifting to the data coordinates to account for all flux in profile.
+For optimal extraction, normalize the reference PSF before shifting to the data coordinates instead of after, fixing a bug where flux would get cut off and make the normalization inaccurate by up to a few percent.
