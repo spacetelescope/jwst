@@ -543,7 +543,7 @@ class ResampleSpec(ResampleImage):
 
             # right:
             slope = (ref_lam[-1] - ref_lam[-2]) / (pixel_coord[-1] - pixel_coord[-2])
-            ref_lam.append(slope * (pixel_coord[-1] + 0.5) + ref_lam[-2])
+            ref_lam.append(0.5 * slope + ref_lam[-1])
             pixel_coord.append(pixel_coord[-1] + 0.5)
         else:
             ref_lam = 3 * ref_lam
