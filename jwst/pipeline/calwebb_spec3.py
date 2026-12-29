@@ -437,6 +437,11 @@ class Spec3Pipeline(Pipeline):
             )
             return
 
+        # Unset any currently populated s_region values, so that only the first
+        # extension will have a populated value
+        for spec in wfss_model.spec:
+            spec.s_region = None
+
         n_sreg = len(input_sregions)
         if n_sreg == 0:
             log.warning(
