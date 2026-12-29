@@ -65,7 +65,7 @@ def test_chunk_sources(observation, segmentation_map):
 
     seg = segmentation_map.data
     all_ids = np.array(list(set(np.ravel(seg))))
-    source_ids = all_ids[50:60]
+    source_ids = all_ids[1:11]
 
     # find largest source out of source_ids, then make max_pixels smaller than that
     source_ids_per_pixel = obs.source_ids_per_pixel[np.isin(obs.source_ids_per_pixel, source_ids)]
@@ -103,7 +103,7 @@ def test_disperse_order(observation, segmentation_map, chunk_size):
 
     seg = segmentation_map.data
     all_ids = np.array(list(set(np.ravel(seg))))
-    source_ids = all_ids[50:60]
+    source_ids = all_ids[1:11]
 
     # shorten pixel list to make this test take less time
     obs.disperse_order(order, wmin, wmax, sens_waves, sens_resp, selected_ids=source_ids)
@@ -115,18 +115,18 @@ def test_disperse_order(observation, segmentation_map, chunk_size):
 
     # test simulated cutouts and their associated metadata
     assert isinstance(obs.simulated_cutouts, list)
-    # two of the cutouts fall off the detector and do not end up here
-    assert len(obs.simulated_cutouts) == 8
+    # four of the cutouts fall off the detector and do not end up here
+    assert len(obs.simulated_cutouts) == 6
     cutout = obs.simulated_cutouts[1]
     # check metadata
-    assert cutout.name == "51"
+    assert cutout.name == "2"
     assert cutout.data.shape == (cutout.ysize, cutout.xsize)
 
     # Result should be close to the same for all chunk sizes
     # There are numerical differences due to arbitrary choice of reference
     # wavelength from which to compute the native spacing, but these are
     # understood and are inconsequential for science.
-    assert np.isclose(cutout.data[5, 60], 0.09994397, rtol=0.005)
+    assert np.isclose(cutout.data[12, 60], 0.58521277, rtol=0.005)
 
 
 def test_disperse_order_with_trace_pdt(observation, segmentation_map):
@@ -139,17 +139,17 @@ def test_disperse_order_with_trace_pdt(observation, segmentation_map):
 
     seg = segmentation_map.data
     all_ids = np.array(list(set(np.ravel(seg))))
-    source_ids = all_ids[50:60]
+    source_ids = all_ids[1:11]
 
     obs.disperse_order(
         order, wmin, wmax, sens_waves, sens_resp, selected_ids=source_ids, pdt_spacing=20
     )
 
     assert not np.allclose(obs.simulated_image, 0.0)
-    assert len(obs.simulated_cutouts) == 8
+    assert len(obs.simulated_cutouts) == 6
     cutout = obs.simulated_cutouts[1]
-    assert cutout.name == "51"
-    assert np.isclose(cutout.data[5, 60], 0.09994397, rtol=0.005)
+    assert cutout.name == "2"
+    assert np.isclose(cutout.data[12, 60], 0.58521277, rtol=0.005)
 
 
 def test_aggregate_by_source():
