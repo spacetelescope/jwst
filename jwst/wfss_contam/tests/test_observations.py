@@ -13,7 +13,11 @@ from jwst.wfss_contam.observations import (
     _select_ids,
     background_subtract,
 )
-from jwst.wfss_contam.trace_pdt import get_grism_detector_transform, native_wavelength_grid
+from jwst.wfss_contam.trace_pdt import (
+    build_trace_pdt,
+    get_grism_detector_transform,
+    native_wavelength_grid,
+)
 
 
 @pytest.fixture
@@ -152,6 +156,36 @@ def test_disperse_order_with_trace_pdt(observation, segmentation_map):
     cutout = obs.simulated_cutouts[1]
     assert cutout.name == "2"
     assert np.isclose(cutout.data[12, 60], 0.58521277, rtol=0.005)
+
+
+def test_disperse_order_pdt_clipped_to_pom(observation, foreoptics_ref_model, monkeypatch):
+    """The pixel dispersion table does not extend beyond the pickoff mirror."""
+    xstart = foreoptics_ref_model.meta.xstart
+    ystart = foreoptics_ref_model.meta.ystart
+    foreoptics_ref_model.mask[:] = 0
+    foreoptics_ref_model.mask[ystart + 20 : ystart + 101, xstart + 30 : xstart + 201] = 1
+
+    limits = []
+
+    def spy(grism_wcs, order, wmin, wmax, coord_limits, **kwargs):
+        limits.append(coord_limits)
+        return build_trace_pdt(grism_wcs, order, wmin, wmax, coord_limits, **kwargs)
+
+    monkeypatch.setattr("jwst.wfss_contam.observations.build_trace_pdt", spy)
+    sens_waves = np.linspace(1.708, 2.28, 100)
+    obs = copy.deepcopy(observation)
+    obs.disperse_order(
+        1,
+        sens_waves[0],
+        sens_waves[-1],
+        sens_waves,
+        np.ones_like(sens_waves),
+        selected_ids=obs.source_ids[:5],
+        pdt_spacing=20,
+        foreoptics_model=foreoptics_ref_model,
+    )
+
+    assert_allclose(limits[0], [29.5, 200.5, 19.5, 100.5])
 
 
 @pytest.mark.parametrize("with_foreoptics", [False, True])

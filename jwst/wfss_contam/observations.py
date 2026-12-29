@@ -11,6 +11,7 @@ from astropy.utils.exceptions import AstropyUserWarning
 from photutils.background import Background2D, MedianBackground
 
 from jwst.wfss_contam.disperse import disperse
+from jwst.wfss_contam.foreoptics import get_pom_extent
 from jwst.wfss_contam.trace_pdt import (
     build_trace_pdt,
     get_grism_detector_transform,
@@ -444,12 +445,20 @@ class Observation:
             x0_sky, y0_sky = self.direct_image_wcs(corners_x, corners_y, with_bounding_box=False)
             sky_to_imgxy = self.grism_wcs.get_transform("world", "detector")
             x0_xy, y0_xy, _, _ = sky_to_imgxy(x0_sky, y0_sky, 1, order)
-            coord_limits = (
-                min(0.0, float(np.floor(np.min(x0_xy)))),
-                max(float(self.naxis[0] - 1), float(np.ceil(np.max(x0_xy)))),
-                min(0.0, float(np.floor(np.min(y0_xy)))),
-                max(float(self.naxis[1] - 1), float(np.ceil(np.max(y0_xy)))),
-            )
+            xmin = min(0.0, float(np.floor(np.min(x0_xy))))
+            xmax = max(float(self.naxis[0] - 1), float(np.ceil(np.max(x0_xy))))
+            ymin = min(0.0, float(np.floor(np.min(y0_xy))))
+            ymax = max(float(self.naxis[1] - 1), float(np.ceil(np.max(y0_xy))))
+
+            if foreoptics_model is not None:
+                # Nothing outside the POM is dispersed, and the trace polynomials
+                # are not valid far from the detector, so don't extend the grid there.
+                pom_xmin, pom_xmax, pom_ymin, pom_ymax = get_pom_extent(foreoptics_model)
+                xmin = max(xmin, pom_xmin - 0.5)
+                xmax = min(xmax, pom_xmax + 0.5)
+                ymin = max(ymin, pom_ymin - 0.5)
+                ymax = min(ymax, pom_ymax + 0.5)
+            coord_limits = (xmin, xmax, ymin, ymax)
 
             if pdt_wl_oversample is None:
                 trace_pdt_obj = build_trace_pdt(

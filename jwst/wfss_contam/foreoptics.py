@@ -6,6 +6,32 @@ import numpy as np
 from gwcs.utils import to_index
 
 
+def get_pom_extent(foreoptics_model):
+    """
+    Find the box outside of which the fore-optics mask is always zero.
+
+    Parameters
+    ----------
+    foreoptics_model : `~stdatamodels.jwst.datamodels.WFSSForeModel`
+        The fore-optics model that defines the POM mask.
+
+    Returns
+    -------
+    x_min, x_max, y_min, y_max : int
+        Centers of the outermost non-zero mask pixels, in detector-frame coordinates.
+    """
+    # the mask is defined such that the detector-frame 0,0 is at xstart,ystart
+    good_y, good_x = np.nonzero(foreoptics_model.mask)
+    xstart = foreoptics_model.meta.xstart
+    ystart = foreoptics_model.meta.ystart
+    return (
+        np.min(good_x) - xstart,
+        np.max(good_x) - xstart,
+        np.min(good_y) - ystart,
+        np.max(good_y) - ystart,
+    )
+
+
 def pre_reject_outside_pom(source_catalog, foreoptics_model, sky_to_detector):
     """
     Remove sources that fall completely off the POM from the catalog.
@@ -67,20 +93,9 @@ def pre_reject_outside_pom(source_catalog, foreoptics_model, sky_to_detector):
     x = x.reshape(4, n_sources).T
     y = y.reshape(4, n_sources).T
 
-    # the mask is defined such that the detector-frame 0,0 is at xstart,ystart
-    # we don't care about special regions here, only zero-throughput areas
-    mask = foreoptics_model.mask.astype(bool)
-    xstart = foreoptics_model.meta.xstart
-    ystart = foreoptics_model.meta.ystart
-
-    # figure out the region outside which the mask is always zero.
     # There can be zero-throughput regions scattered throughout the mask, but
     # here we only pre-reject regions outside the non-zero regions of the mask.
-    good_y, good_x = np.where(mask != 0)
-    x_min = np.min(good_x) - xstart
-    x_max = np.max(good_x) - xstart
-    y_min = np.min(good_y) - ystart
-    y_max = np.max(good_y) - ystart
+    x_min, x_max, y_min, y_max = get_pom_extent(foreoptics_model)
 
     # easiest case: all corners of the source are outside the POM
     outside_pom = (
