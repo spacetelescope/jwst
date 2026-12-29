@@ -1,6 +1,7 @@
 """Remove NIRSpec MSA imprint structure from an exposure."""
 
 import logging
+from collections import defaultdict
 
 from stdatamodels.jwst import datamodels
 
@@ -22,9 +23,10 @@ class ImprintStep(Step):
     class_alias = "imprint_subtract"
 
     spec = """
+        imprint_list = force_list(default=None)  # List of imprint files.
     """  # noqa: E501
 
-    def process(self, input_data, imprint):
+    def process(self, input_data, input_imprint_list=None):
         """
         Subtract an imprint image from the input data.
 
@@ -49,19 +51,47 @@ class ImprintStep(Step):
         ----------
         input_data : str or `~stdatamodels.jwst.datamodels.JwstDataModel`
             Input exposure to be corrected.
-        imprint : list of str or `~stdatamodels.jwst.datamodels.JwstDataModel`
+        input_imprint_list : list of str or `~stdatamodels.jwst.datamodels.JwstDataModel`, optional
             Imprint exposures associated with the input.
+            This is ignored if ``input_data`` is an ASN file.
 
         Returns
         -------
         `~stdatamodels.jwst.datamodels.JwstDataModel`
             The imprint subtracted exposure.
         """
+        asn = self.load_as_level2_asn(input_data)
+        output_model, members_by_type = self._asn_get_data(asn)
+
         # Open the input science image and get its dither pattern position number
-        output_model = self.prepare_output(input_data)
         pos_no = output_model.meta.dither.position_number
         obs_no = output_model.meta.observation.observation_number
         is_bkgd = output_model.meta.observation.bkgdtarg
+
+        # Get the imprint files to be subtracted
+        if len(members_by_type["imprint"]) >= 1:
+            imprint = members_by_type["imprint"]
+        elif input_imprint_list is not None:
+            if isinstance(input_imprint_list, str):
+                if "," in input_imprint_list:
+                    imprint = input_imprint_list.split(sep=",")
+                else:
+                    imprint = [input_imprint_list]
+            else:
+                imprint = input_imprint_list
+        else:
+            imprint = self.imprint_list
+
+        # Make sure to catch a trailing comma and ignore it
+        if imprint is not None:
+            imprint = [imp for imp in imprint if imp]
+
+        # Make sure that the imprint list is not empty for this case,
+        # or report and skip the step
+        if imprint is None or len(imprint) == 0:
+            log.warning("* No imprint list provided * Skipping step.")
+            output_model.meta.cal_step.imprint_subtract = "SKIPPED"
+            return output_model
 
         # Check all the imprints to see if there is a direct match for the input
         imprint_models = []
@@ -116,3 +146,42 @@ class ImprintStep(Step):
             model.close()
 
         return output_model
+
+    def _asn_get_data(self, asn):
+        """
+        Get the targets and catalog from an association.
+
+        Parameters
+        ----------
+        asn : `~jwst.associations.lib.rules_level2_base.DMSLevel2bBase`
+            Input association.
+
+        Returns
+        -------
+        sci : `~stdatamodels.jwst.datamodels.JwstDataModel`
+            Input target data model.
+        members_by_type : dict
+            Dictionary mapping member types to respective files.
+        """
+        members_by_type = defaultdict(list)
+
+        if len(asn["products"]) > 1:
+            log.warning("Multiple products in input association. Using only the first one.")
+
+        exp_product = asn["products"][0]
+        for member in exp_product["members"]:
+            members_by_type[member["exptype"].lower()].append(member["expname"])
+
+        # Get the science member. Technically there should only be one. Even if
+        # there are more, we'll just get the first one found.
+        science_member = members_by_type["science"]
+        if len(science_member) != 1:
+            log.warning("Wrong number of science exposures found in %s", exp_product["name"])
+            log.warning("    Using only first one.")
+
+        science_member = science_member[0]
+        log.info("Working on input %s ...", science_member)
+
+        sci = self.prepare_output(science_member)
+
+        return sci, members_by_type
