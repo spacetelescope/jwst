@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 import stdatamodels.jwst.datamodels as dm
 from astropy import units as u
+from astropy.io import fits
 from astropy.modeling import polynomial
 from astropy.modeling.models import Scale
 from numpy.testing import assert_allclose, assert_equal
@@ -454,12 +455,33 @@ def test_ifu_extract_1d(mock_miri_ifu):
     output_model = ifu.ifu_extract1d(*ifu_extraction_inputs)
     assert output_model.spec[0].position_angle == 150.0
 
-    # FITS readers must be able to parse the variance units in the TUNIT keywords.
-    columns = output_model.spec[0].spec_table.columns
-    for prefix in ("sb", "bkgd"):
-        for source in ("poisson", "rnoise", "flat"):
-            unit = columns[f"{prefix}_var_{source}"].unit
-            assert u.Unit(unit, format="fits") == (u.MJy / u.sr) ** 2
+
+@pytest.mark.parametrize(
+    ("instrument", "detector", "exposure"),
+    [("MIRI", "MIRIFULONG", "MIR_MRS"), ("NIRSPEC", "NRS1", "NRS_IFU")],
+)
+def test_ifu_output_fits_units(mock_miri_ifu, tmp_path, instrument, detector, exposure):
+    cube = mock_miri_ifu
+    cube.meta.instrument.name = instrument
+    cube.meta.instrument.detector = detector
+    cube.meta.exposure.type = exposure
+    filename = tmp_path / "x1d.fits"
+    with dm.Extract1dIFUModel() as ref:
+        ref.meta.method = "exact"
+        ref.meta.subpixels = 5
+        ref.meta.subtract_background = False
+        with ifu.ifu_extract1d(cube, ref, "EXTENDED", None, 3.0) as result:
+            result.save(filename)
+
+    with fits.open(filename) as hdul:
+        units = {
+            col.name: u.Unit(col.unit, format="fits")
+            for col in hdul["EXTRACT1D"].columns
+            if col.unit
+        }
+    for prefix in ("SB", "BKGD"):
+        for source in ("POISSON", "RNOISE", "FLAT"):
+            assert units[f"{prefix}_VAR_{source}"] == (u.MJy / u.sr) ** 2
 
 
 def test_copy_keyword_info(mock_nirspec_fs_one_slit, mock_one_spec):
