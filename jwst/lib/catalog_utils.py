@@ -32,6 +32,7 @@ def read_source_catalog(catalog_name):
     ------
     ValueError
         If the catalog is malformed or lacks required fields.
+        Extra columns are allowed but ignored.
     FileNotFoundError
         If the specified catalog file cannot be found.
     TypeError
@@ -48,11 +49,11 @@ def read_source_catalog(catalog_name):
             log.error(f"Could not find catalog file: {e}")
             raise FileNotFoundError(f"Could not find catalog: {e}") from None
         except (ValueError, UnicodeError) as e:
-            raise ValueError(f"Bad source catalog {catalog_name}: could not read ECSV: {e}") from e
-        description = repr(catalog_name)
+            raise ValueError(
+                f"Could not read source catalog as ECSV from {catalog_name}: {e}"
+            ) from e
     elif isinstance(catalog_name, QTable):
         catalog = catalog_name
-        description = "(in-memory QTable)"
     else:
         err_text = "Need to input string name of catalog or astropy.table.table.QTable instance"
         log.error(err_text)
@@ -67,32 +68,23 @@ def read_source_catalog(catalog_name):
         "isophotal_abmag_err",
         "is_extended",
     )
+    # Check all required fields are there. extra fields are just ignored
     missing = set(sky_fields + other_fields) - set(catalog.colnames)
     if missing:
-        raise ValueError(
-            f"Bad source catalog {description}: missing required columns: "
-            f"{', '.join(sorted(missing))}"
-        )
+        raise ValueError(f"Source catalog missing required columns: {', '.join(sorted(missing))}")
 
     for name in sky_fields:
         column = catalog[name]
-        if (
-            not isinstance(column, SkyCoord)
-            or column.shape != (len(catalog),)
-            or not hasattr(column, "ra")
-            or not hasattr(column, "dec")
-        ):
+        if not isinstance(column, SkyCoord) or column.shape != (len(catalog),):
             raise ValueError(
-                f"Bad source catalog {description}: column {name!r} must contain "
-                "one RA/Dec SkyCoord per source, as in a SourceCatalogStep catalog; "
+                f"Source catalog column {name} must contain "
+                "one SkyCoord per source; "
                 f"got {type(column).__name__} with shape {column.shape}."
             )
 
     labels = catalog["label"]
-    if np.any(np.ma.getmaskarray(labels)) or len(np.unique(labels)) != len(labels):
-        raise ValueError(
-            f"Bad source catalog {description}: column 'label' must contain unique, unmasked IDs."
-        )
+    if len(np.unique(labels)) != len(labels):
+        raise ValueError("Source catalog column 'label' must contain unique IDs.")
 
     return catalog
 
