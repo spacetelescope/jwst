@@ -1,1 +1,1 @@
-Fix swapped width and height in simulated WFSS images when no boundaries are specified.
+Fix swapped axes for segmentation map when `boundaries` keyword was not passed to `Observation` class.

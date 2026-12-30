@@ -167,7 +167,7 @@ class Observation:
         direct_image_wcs : `~gwcs.wcs.WCS`
             WCS object from direct image
         boundaries : list, optional
-            Inclusive bounds [xmin, xmax, ymin, ymax] of the simulated image.
+            Start/Stop coordinates of the FOV within the larger seed image.
             If omitted, use the full segmentation map.
         max_cpu : int, optional
             Max number of cpu's to use when multiprocessing
