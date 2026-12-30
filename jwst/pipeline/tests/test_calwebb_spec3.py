@@ -12,8 +12,8 @@ import jwst
 from jwst.associations.asn_from_list import asn_from_list
 from jwst.datamodels.container import ModelContainer
 from jwst.datamodels.utils.wfss_multispec import make_wfss_multiexposure
-from jwst.extract_1d.tests.helpers import mock_miri_lrs_fs_func, mock_nirspec_fs_one_slit_func
 from jwst.pipeline import Spec3Pipeline
+from jwst.tests.spec_cal_mock_wcs_helpers import miri_lrs_fs_mock_wcs, nirspec_fs_mock_wcs
 
 N_SOURCES = 5
 N_EXPOSURES = 4
@@ -204,7 +204,7 @@ def test_spec3_wfss(run_spec3_wfss):
 
 
 def test_spec3_nrs_fs(tmp_cwd):
-    input_model = mock_nirspec_fs_one_slit_func()
+    input_model = nirspec_fs_mock_wcs()
     input_model.meta.filename = "test_spec3_x1d.fits"
     model_copy = input_model.copy()
     steps = {"outlier_detection": {"skip": True}, "resample_spec": {"skip": True}}
@@ -220,7 +220,7 @@ def test_spec3_nrs_fs(tmp_cwd):
 
 def test_spec3_miri_lrs_slitless(tmp_cwd):
     # Mock a slitless non-TSO observation by modifying a LRS fixed slit fixture
-    input_model = mock_miri_lrs_fs_func()
+    input_model = miri_lrs_fs_mock_wcs()
     input_model.meta.exposure.type = "MIR_LRS-SLITLESS"
 
     input_model.meta.filename = "test_spec3_cal.fits"

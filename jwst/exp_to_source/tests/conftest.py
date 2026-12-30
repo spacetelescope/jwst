@@ -1,22 +1,20 @@
 import pytest
 import stdatamodels.jwst.datamodels as dm
 
-from jwst.extract_1d.tests.helpers import mock_nirspec_fs_one_slit_func
+from jwst.tests.spec_cal_mock_wcs_helpers import nirspec_fs_mock_wcs
 
 
 @pytest.fixture
 def mock_nirspec_fs_one_slit():
     """
-    Make mock_nirspec_fs_one_slit_function available as a fixture.
+    Mock one slit in NIRSpec FS mode.
 
     Yields
     ------
     SlitModel
         The mock model.
     """
-    model = mock_nirspec_fs_one_slit_func()
-    # mock WCS was originally a function which is not serializable
-    model.meta.wcs = None
+    model = nirspec_fs_mock_wcs()
     yield model
     model.close()
 

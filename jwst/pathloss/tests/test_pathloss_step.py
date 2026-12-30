@@ -5,7 +5,6 @@ import pytest
 from stdatamodels.jwst import datamodels
 
 from jwst.assign_wcs import AssignWcsStep
-from jwst.extract_1d.tests.helpers import mock_miri_lrs_fs_func, mock_niriss_soss_96_func
 from jwst.extract_2d import Extract2dStep
 from jwst.pathloss import PathLossStep
 from jwst.tests.nirspec_rate_helpers import (
@@ -13,6 +12,7 @@ from jwst.tests.nirspec_rate_helpers import (
     nirspec_ifu_rate_model,
     nirspec_mos_rate_model,
 )
+from jwst.tests.spec_cal_mock_wcs_helpers import miri_lrs_fs_mock_wcs, niriss_soss_sub96_mock_wcs
 
 
 def create_nirspec_fs_model(source_type="POINT"):
@@ -120,7 +120,7 @@ def nirspec_ifu_model_extended():
 
 @pytest.fixture(scope="module")
 def miri_lrs_model_point():
-    model = mock_miri_lrs_fs_func()
+    model = miri_lrs_fs_mock_wcs()
 
     # Mock some WCS data needed for pathloss correction
     model.meta.wcs.pipeline[0].transform.offset_1 = -10
@@ -133,13 +133,13 @@ def miri_lrs_model_point():
 
 @pytest.fixture(scope="module")
 def miri_lrs_model_extended():
-    model = mock_miri_lrs_fs_func()
+    model = miri_lrs_fs_mock_wcs()
     return model
 
 
 @pytest.fixture(scope="module")
 def niriss_soss_model():
-    cube_model = mock_niriss_soss_96_func()
+    cube_model = niriss_soss_sub96_mock_wcs()
 
     # Make a non-TSO rate image from the cube model
     model = datamodels.ImageModel()

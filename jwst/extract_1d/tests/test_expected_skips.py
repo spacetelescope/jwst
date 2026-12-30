@@ -3,12 +3,12 @@ import stdatamodels.jwst.datamodels as dm
 
 from jwst.combine_1d import Combine1dStep
 from jwst.extract_1d import Extract1dStep
-from jwst.extract_1d.tests import helpers
 from jwst.photom import PhotomStep
+from jwst.tests import spec_cal_mock_wcs_helpers as helpers
 
 
 def test_expected_skip_niriss_soss_full():
-    with helpers.mock_niriss_soss_full_func() as model:
+    with helpers.niriss_soss_full_mock_wcs() as model:
         result = Extract1dStep().process(model)
         result2 = PhotomStep().process(result)
         result3 = Combine1dStep().process(result)
@@ -27,7 +27,7 @@ def test_expected_skip_niriss_soss_full():
 
 
 def test_expected_skip_niriss_soss_f277w():
-    with helpers.mock_niriss_soss_f277w_func() as model:
+    with helpers.niriss_soss_f277w_mock_wcs() as model:
         result = Extract1dStep().process(model)
         result2 = PhotomStep().process(result)
         result3 = Combine1dStep().process(result)
