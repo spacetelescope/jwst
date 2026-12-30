@@ -59,11 +59,8 @@ def test_make_cutout_profile_default(psf_reference, dispaxis):
     assert len(profiles) == 1
     assert profiles[0].shape == data_shape
 
-    # No shift, profile is uniform and normalized to cross-dispersion size
-    if dispaxis == 1:
-        assert np.all(profiles[0] == 1 / data_shape[0])
-    else:
-        assert np.all(profiles[0] == 1 / data_shape[1])
+    # No shift, profile is uniform
+    assert np.all(profiles[0] == 1)
 
 
 @pytest.mark.parametrize("dispaxis", [1, 2])
@@ -82,12 +79,10 @@ def test_make_cutout_profile_shift_down(psf_reference, dispaxis, extra_shift):
 
     # Profile is shifted down by shift amount
     if dispaxis == 1:
-        nn = data_shape[0] - extra_shift
-        assert np.all(profiles[0][:-extra_shift, :] == 1 / nn)
+        assert np.all(profiles[0][:-extra_shift, :] == 1)
         assert np.all(profiles[0][-extra_shift:, :] == 0.0)
     else:
-        nn = data_shape[1] - extra_shift
-        assert np.all(profiles[0][:, :-extra_shift] == 1 / nn)
+        assert np.all(profiles[0][:, :-extra_shift] == 1)
         assert np.all(profiles[0][:, -extra_shift:] == 0.0)
 
 
@@ -107,12 +102,10 @@ def test_make_cutout_profile_shift_up(psf_reference, dispaxis, extra_shift):
 
     # Profile is shifted up by shift amount
     if dispaxis == 1:
-        nn = data_shape[0] + extra_shift
-        assert np.all(profiles[0][-extra_shift:, :] == 1 / nn)
+        assert np.all(profiles[0][-extra_shift:, :] == 1)
         assert np.all(profiles[0][:-extra_shift, :] == 0.0)
     else:
-        nn = data_shape[1] + extra_shift
-        assert np.all(profiles[0][:, -extra_shift:] == 1 / nn)
+        assert np.all(profiles[0][:, -extra_shift:] == 1)
         assert np.all(profiles[0][:, :-extra_shift] == 0.0)
 
 
@@ -134,17 +127,12 @@ def test_make_cutout_profile_with_nod(psf_reference, dispaxis):
 
     # Profile is uniform, nod profile is the same, but shifted
     # down by offset and multiplied by -1
+    assert np.all(source == 1)
     if dispaxis == 1:
-        assert np.all(source == 1 / data_shape[0])
-
-        nn = data_shape[0] - offset
-        assert np.all(nod[:-offset, :] == -1 / nn)
+        assert np.all(nod[:-offset, :] == -1)
         assert np.all(nod[-offset:, :] == 0.0)
     else:
-        assert np.all(source == 1 / data_shape[1])
-
-        nn = data_shape[1] - offset
-        assert np.all(nod[:, :-offset] == -1 / nn)
+        assert np.all(nod[:, :-offset] == -1)
         assert np.all(nod[:, -offset:] == 0.0)
 
 
@@ -282,10 +270,10 @@ def test_psf_profile_model_nod(monkeypatch, mock_miri_lrs_fs, psf_reference_file
     assert nod.shape == data_shape
 
     # source profile is uniform and centered
-    assert np.allclose(source, 1 / data_shape[1])
+    assert np.allclose(source, 0.02)
 
     # nod profile is centered at the end of the array and has a negative value
-    assert np.allclose(nod[:, -2:], -1 / 26)
+    assert np.allclose(nod[:, -2:], -0.02)
 
 
 def test_psf_profile_model_nod_no_trace(mock_miri_lrs_fs, psf_reference_file, log_watcher):
