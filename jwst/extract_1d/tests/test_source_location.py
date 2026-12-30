@@ -114,15 +114,15 @@ def test_location_from_wcs_missing_data(mock_miri_lrs_fs, log_watcher):
     watcher.assert_seen()
 
 
-def test_location_from_wcs_wrong_exptype(mock_niriss_soss, log_watcher):
+def test_location_from_wcs_wrong_exptype(mock_niriss_soss_96, log_watcher):
     # model is not a handled exposure type
     watcher = log_watcher(
         "jwst.extract_1d.source_location",
         message="Source position cannot be found for EXP_TYPE",
         level="warning",
     )
-    mock_niriss_soss.data = np.ones((10, 10, 10))
-    result = sl.location_from_wcs(mock_niriss_soss, None)
+    mock_niriss_soss_96.data = np.ones((10, 10, 10))
+    result = sl.location_from_wcs(mock_niriss_soss_96, None)
     assert result == (None, None, None, None)
     watcher.assert_seen()
 
