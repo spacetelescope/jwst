@@ -1,4 +1,4 @@
-"""Mock spectral data in cal format."""
+"""Mock spectral data in cal format with realistic WCS."""
 
 import numpy as np
 from stdatamodels.jwst import datamodels

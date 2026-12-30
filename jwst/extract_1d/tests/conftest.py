@@ -5,6 +5,7 @@ from astropy.io import fits
 from astropy.table import Table
 
 from jwst.extract_1d.tests import helpers
+from jwst.tests import spec_cal_mock_wcs_helpers
 
 
 @pytest.fixture
@@ -23,7 +24,7 @@ def simple_wcs():
         A function that will return mock values for RA, Dec, wave,
         given x and y coordinates.
     """
-    return helpers.simple_wcs_func()
+    return spec_cal_mock_wcs_helpers.simple_wcs()
 
 
 @pytest.fixture()
@@ -43,7 +44,7 @@ def simple_wcs_transpose():
         A function that will return mock values for RA, Dec, wave,
         given x and y coordinates.
     """
-    return helpers.simple_wcs_transpose_func()
+    return spec_cal_mock_wcs_helpers.simple_wcs_transpose()
 
 
 @pytest.fixture()
@@ -59,7 +60,7 @@ def simple_wcs_ifu():
         A function that will return mock values for RA, Dec, wave,
         given x and y coordinates.
     """
-    return helpers.simple_wcs_ifu_func()
+    return spec_cal_mock_wcs_helpers.simple_wcs_ifu()
 
 
 @pytest.fixture
@@ -72,7 +73,7 @@ def mock_nirspec_fs_one_slit():
     SlitModel
         The mock model.
     """
-    model = helpers.mock_nirspec_fs_one_slit_func()
+    model = spec_cal_mock_wcs_helpers.nirspec_fs_mock_wcs()
     yield model
     model.close()
 
@@ -87,7 +88,7 @@ def mock_nirspec_mos():
     MultiSlitModel
         The mock model.
     """
-    model = helpers.mock_nirspec_mos_func()
+    model = spec_cal_mock_wcs_helpers.nirspec_mos_mock_wcs()
     yield model
     model.close()
 
@@ -102,7 +103,7 @@ def mock_nirspec_bots():
     CubeModel
         The mock model.
     """
-    model = helpers.mock_nirspec_bots_func()
+    model = spec_cal_mock_wcs_helpers.nirspec_bots_mock_wcs()
     yield model
     model.close()
 
@@ -117,7 +118,7 @@ def mock_miri_lrs_fs():
     ImageModel
         The mock model.
     """
-    model = helpers.mock_miri_lrs_fs_func()
+    model = spec_cal_mock_wcs_helpers.miri_lrs_fs_mock_wcs()
     yield model
     model.close()
 
@@ -132,7 +133,7 @@ def mock_miri_ifu():
     IFUCubeModel
         The mock model.
     """
-    model = helpers.mock_miri_ifu_func()
+    model = spec_cal_mock_wcs_helpers.miri_mrs_mock_wcs()
     yield model
     model.close()
 
@@ -147,7 +148,7 @@ def mock_nircam_dhs():
     MultiSlitModel
         The mock model.
     """
-    model = helpers.mock_nircam_dhs()
+    model = spec_cal_mock_wcs_helpers.nircam_dhs_mock_wcs()
     yield model
     model.close()
 
@@ -164,7 +165,7 @@ def mock_niriss_wfss_l2():
     MultiSlitModel
         The mock model.
     """
-    model = helpers.mock_nis_wfss_l2()
+    model = spec_cal_mock_wcs_helpers.niriss_wfss_l2_mock_wcs()
     yield model
     model.close()
 
@@ -182,38 +183,23 @@ def mock_niriss_wfss_l3():
     SourceModelContainer
         The mock model.
     """
-    sources = helpers.mock_nis_wfss_l3()
+    sources = spec_cal_mock_wcs_helpers.niriss_wfss_l3_mock_wcs()
     yield sources[0]
     for source in sources:
         source.close()
 
 
 @pytest.fixture()
-def mock_niriss_soss():
-    """
-    Mock a multi-integration cube with metadata for NIRISS SOSS mode.
-
-    Yields
-    ------
-    CubeModel
-        The mock model.
-    """
-    model = helpers.mock_niriss_soss_func()
-    yield model
-    model.close()
-
-
-@pytest.fixture()
 def mock_niriss_soss_256():
     """
-    Make mock_niriss_soss_256_func available as a fixture.
+    Mock NIRISS SOSS data with subarray SUBSTRIP256.
 
     Yields
     ------
     CubeModel
         The mock model.
     """
-    model = helpers.mock_niriss_soss_256_func()
+    model = spec_cal_mock_wcs_helpers.niriss_soss_sub256_mock_wcs()
     yield model
     model.close()
 
@@ -221,14 +207,14 @@ def mock_niriss_soss_256():
 @pytest.fixture()
 def mock_niriss_soss_superstripe():
     """
-    Make mock_niriss_soss_superstripe_func available as a fixture.
+    Mock NIRISS SOSS superstripe data.
 
     Yields
     ------
     CubeModel
         The mock model.
     """
-    model = helpers.mock_niriss_soss_superstripe_func()
+    model = spec_cal_mock_wcs_helpers.niriss_soss_superstripe_mock_wcs()
     yield model
     model.close()
 
@@ -236,14 +222,14 @@ def mock_niriss_soss_superstripe():
 @pytest.fixture()
 def mock_niriss_soss_96():
     """
-    Make mock_niriss_soss_96_func available as a fixture.
+    Mock NIRIS SOSS data with subarray SUBSTRIP96.
 
     Yields
     ------
     CubeModel
         The mock model.
     """
-    model = helpers.mock_niriss_soss_96_func()
+    model = spec_cal_mock_wcs_helpers.niriss_soss_sub96_mock_wcs()
     yield model
     model.close()
 

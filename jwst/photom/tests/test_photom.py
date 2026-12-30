@@ -11,8 +11,8 @@ from stdatamodels.jwst.datamodels import SpecModel, TSOMultiSpecModel
 from jwst.datamodels.utils.flat_multispec import _idx_from_dtype
 from jwst.datamodels.utils.tso_multispec import make_tso_specmodel
 from jwst.datamodels.utils.wfss_multispec import make_wfss_multiexposure
-from jwst.extract_1d.tests.helpers import simple_wcs_func
 from jwst.photom import photom
+from jwst.tests.spec_cal_mock_wcs_helpers import simple_wcs
 
 MJSR_TO_UJA2 = (u.megajansky / u.steradian).to(u.microjansky / (u.arcsecond**2))
 
@@ -1715,7 +1715,7 @@ def test_miri_mrs_time_cor():
     shape = input_model.data.shape
 
     # Mock a wcs
-    input_model.meta.wcs = simple_wcs_func()
+    input_model.meta.wcs = simple_wcs()
     input_model.meta.wcs.bounding_box = ((-0.5, shape[-1] - 0.5), (-0.5, shape[-2] - 0.5))
 
     save_input = input_model.copy()
