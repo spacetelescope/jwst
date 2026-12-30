@@ -190,11 +190,14 @@ def source_catalog(segmentation_map):
         "label": source_ids,
         "xcentroid": xcentroid,
         "ycentroid": ycentroid,
+        "sky_centroid": segmentation_map.meta.wcs.pixel_to_world(xcentroid, ycentroid),
         "isophotal_abmag": rng.uniform(20, 30, len(source_ids)),
+        "isophotal_abmag_err": np.full(len(source_ids), 0.1),
         "sky_bbox_ll": sky_bbox[0],
         "sky_bbox_lr": sky_bbox[1],
         "sky_bbox_ur": sky_bbox[2],
         "sky_bbox_ul": sky_bbox[3],
+        "is_extended": np.zeros(len(source_ids), dtype=bool),
     }
     return Table(data)
 

@@ -9,21 +9,17 @@ from astropy import coordinates as coord
 from astropy import units as u
 from astropy.modeling import CompoundModel
 from astropy.modeling.models import Identity, Shift
-from astropy.table import QTable
-from astropy.utils.data import get_pkg_data_filename
 from stcal.alignment import wcs_bbox_from_shape
 from stdatamodels.jwst import datamodels
 
 from jwst.assign_wcs.util import (
     bounding_box_from_subarray,
-    get_object_info,
     is_sky_like,
     subarray_transform,
     substripe_subarray_transforms,
     transform_bbox_from_shape,
     wrap_ra,
 )
-from jwst.lib.catalog_utils import SkyObject
 from jwst.tests.nircam_rate_helpers import nircam_dhs_nrca1_sub260_rate_model
 
 
@@ -53,31 +49,6 @@ def test_wcs_bbox_from_shape_3d():
     model = datamodels.IFUCubeModel((750, 45, 50))
     bb = wcs_bbox_from_shape(model.data.shape)
     assert bb == ((-0.5, 49.5), (-0.5, 44.5))
-
-
-def read_catalog(catalogname):
-    return get_object_info(catalogname)
-
-
-def test_get_object_info():
-    source_catalog = get_pkg_data_filename(
-        "data/step_SourceCatalogStep_cat.ecsv", package="jwst.assign_wcs.tests"
-    )
-
-    # create from test ascii file
-    grism_objects = read_catalog(source_catalog)
-    assert isinstance(grism_objects, list), "return grism objects were not a list"
-
-    required_fields = list(SkyObject()._fields)
-    go_fields = grism_objects[0]._fields
-    assert all([a == b for a, b in zip(required_fields, go_fields)]), (
-        "Required fields mismatch for SkyObject and GrismObject"
-    )
-
-    # create from QTable object
-    tempcat = QTable.read(source_catalog, format="ascii.ecsv")
-    grism_object_from_table = read_catalog(tempcat)
-    assert isinstance(grism_object_from_table, list), "return grism objects were not a list"
 
 
 def test_subarray_transform():

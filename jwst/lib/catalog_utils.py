@@ -2,19 +2,20 @@
 
 import logging
 import re
-from collections import namedtuple
 from pathlib import Path
 
+import numpy as np
+from astropy.coordinates import SkyCoord
 from astropy.table import QTable
 
 log = logging.getLogger(__name__)
 
-__all__ = ["replace_suffix_ext", "SkyObject", "read_source_catalog"]
+__all__ = ["replace_suffix_ext", "read_source_catalog"]
 
 
 def read_source_catalog(catalog_name):
     """
-    Read a source catalog from file or validate an existing QTable.
+    Read and validate a source catalog.
 
     Parameters
     ----------
@@ -30,7 +31,7 @@ def read_source_catalog(catalog_name):
     Raises
     ------
     ValueError
-        If an empty filename string is provided.
+        If the catalog is malformed or lacks required fields.
     FileNotFoundError
         If the specified catalog file cannot be found.
     TypeError
@@ -42,15 +43,58 @@ def read_source_catalog(catalog_name):
             log.error(err_text)
             raise ValueError(err_text)
         try:
-            return QTable.read(catalog_name, format="ascii.ecsv")
+            catalog = QTable.read(catalog_name, format="ascii.ecsv")
         except FileNotFoundError as e:
             log.error(f"Could not find catalog file: {e}")
             raise FileNotFoundError(f"Could not find catalog: {e}") from None
+        except (ValueError, UnicodeError) as e:
+            raise ValueError(f"Bad source catalog {catalog_name}: could not read ECSV: {e}") from e
+        description = repr(catalog_name)
     elif isinstance(catalog_name, QTable):
-        return catalog_name
-    err_text = "Need to input string name of catalog or astropy.table.table.QTable instance"
-    log.error(err_text)
-    raise TypeError(err_text)
+        catalog = catalog_name
+        description = "(in-memory QTable)"
+    else:
+        err_text = "Need to input string name of catalog or astropy.table.table.QTable instance"
+        log.error(err_text)
+        raise TypeError(err_text)
+
+    sky_fields = ("sky_centroid", "sky_bbox_ll", "sky_bbox_lr", "sky_bbox_ul", "sky_bbox_ur")
+    other_fields = (
+        "label",
+        "xcentroid",
+        "ycentroid",
+        "isophotal_abmag",
+        "isophotal_abmag_err",
+        "is_extended",
+    )
+    missing = set(sky_fields + other_fields) - set(catalog.colnames)
+    if missing:
+        raise ValueError(
+            f"Bad source catalog {description}: missing required columns: "
+            f"{', '.join(sorted(missing))}"
+        )
+
+    for name in sky_fields:
+        column = catalog[name]
+        if (
+            not isinstance(column, SkyCoord)
+            or column.shape != (len(catalog),)
+            or not hasattr(column, "ra")
+            or not hasattr(column, "dec")
+        ):
+            raise ValueError(
+                f"Bad source catalog {description}: column {name!r} must contain "
+                "one RA/Dec SkyCoord per source, as in a SourceCatalogStep catalog; "
+                f"got {type(column).__name__} with shape {column.shape}."
+            )
+
+    labels = catalog["label"]
+    if np.any(np.ma.getmaskarray(labels)) or len(np.unique(labels)) != len(labels):
+        raise ValueError(
+            f"Bad source catalog {description}: column 'label' must contain unique, unmasked IDs."
+        )
+
+    return catalog
 
 
 def replace_suffix_ext(filename, old_suffix_list, new_suffix, output_ext="ecsv", output_dir=None):
@@ -115,106 +159,3 @@ def replace_suffix_ext(filename, old_suffix_list, new_suffix, output_ext="ecsv",
         output_path = str((Path(output_dir) / output_path).expanduser().absolute())
 
     return output_path
-
-
-class SkyObject(
-    namedtuple(
-        "SkyObject",
-        (
-            "label",
-            "xcentroid",
-            "ycentroid",
-            "sky_centroid",
-            "isophotal_abmag",
-            "isophotal_abmag_err",
-            "sky_bbox_ll",
-            "sky_bbox_lr",
-            "sky_bbox_ul",
-            "sky_bbox_ur",
-            "is_extended",
-        ),
-        rename=False,
-    )  # numpydoc ignore=PR02
-):
-    """
-    Sky Object container for WFSS catalog information.
-
-    This is a convenience object for storing the catalog information
-    as a named tuple. The object has explicit fields to guard for changing
-    column locations in the catalog file that's read. Callers should
-    validate for the minimum fields they require. This is currently populated
-    for the minimum information needed by the WFSS modes in nircam and niriss.
-
-    Parameters
-    ----------
-    label : int
-        Source identified.
-    xcentroid : float
-        X center of object in pixels.
-    ycentroid : float
-        Y center of object in pixels.
-    sky_centroid : `~astropy.coordinates.SkyCoord`
-        RA and dec of the center of the object.
-    isophotal_abmag : float
-        AB Magnitude of object.
-    isophotal_abmag_err : float
-        Error on the AB magnitude.
-    sky_bbox_ll : `~astropy.coordinates.SkyCoord`
-        Lower left corner of the minimum bounding box.
-    sky_bbox_lr : `~astropy.coordinates.SkyCoord`
-        Lower right corder of the minimum bounding box.
-    sky_bbox_ul : `~astropy.coordinates.SkyCoord`
-        Upper left corner of the minimum bounding box.
-    sky_bbox_ur : `~astropy.coordinates.SkyCoord`
-        Upper right corner of the minimum bounding box.
-    is_extended : bool
-        Flag indicating if the object is extended.
-    """
-
-    __slots__ = ()  # prevent instance dictionary creation for lower mem
-
-    def __new__(
-        cls,
-        label=None,
-        xcentroid=None,
-        ycentroid=None,
-        sky_centroid=None,
-        isophotal_abmag=None,
-        isophotal_abmag_err=None,
-        sky_bbox_ll=None,
-        sky_bbox_lr=None,
-        sky_bbox_ul=None,
-        sky_bbox_ur=None,
-        is_extended=None,
-    ):
-        """Create a new instance of SkyObject."""  # numpydoc ignore=RT01
-        return super(SkyObject, cls).__new__(
-            cls,
-            label=label,
-            xcentroid=xcentroid,
-            ycentroid=ycentroid,
-            sky_centroid=sky_centroid,
-            isophotal_abmag=isophotal_abmag,
-            isophotal_abmag_err=isophotal_abmag_err,
-            sky_bbox_ll=sky_bbox_ll,
-            sky_bbox_lr=sky_bbox_lr,
-            sky_bbox_ul=sky_bbox_ul,
-            sky_bbox_ur=sky_bbox_ur,
-            is_extended=is_extended,
-        )
-
-    def __str__(self):
-        """Return a pretty print for the object information."""  # numpydoc ignore=RT01
-        return (
-            f"label: {self.label}\n"
-            f"xcentroid: {self.xcentroid}\n"
-            f"ycentroid: {self.ycentroid}\n"
-            f"sky_centroid: {str(self.sky_centroid)}\n"
-            f"isophotal_abmag: {self.isophotal_abmag}\n"
-            f"isophotal_abmag_err: {self.isophotal_abmag_err}\n"
-            f"sky_bbox_ll: {str(self.sky_bbox_ll)}\n"
-            f"sky_bbox_lr: {str(self.sky_bbox_lr)}\n"
-            f"sky_bbox_ul: {str(self.sky_bbox_ul)}\n"
-            f"sky_bbox_ur: {str(self.sky_bbox_ur)}\n"
-            f"is_extended: {str(self.is_extended)}"
-        )

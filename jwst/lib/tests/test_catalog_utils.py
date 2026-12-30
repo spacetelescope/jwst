@@ -1,4 +1,8 @@
+import numpy as np
 import pytest
+from astropy.coordinates import SkyCoord
+from astropy.table import MaskedColumn, QTable
+from astropy.utils.data import get_pkg_data_filename
 from astropy.utils.diff import report_diff_values
 
 from jwst.lib.catalog_utils import read_source_catalog
@@ -48,3 +52,77 @@ def test_read_source_catalog_invalid_input():
         TypeError, match="Need to input string name of catalog or astropy.table.table.QTable"
     ):
         read_source_catalog(12345)
+
+
+@pytest.fixture
+def wfss_catalog():
+    path = get_pkg_data_filename(
+        "data/step_SourceCatalogStep_cat.ecsv", package="jwst.assign_wcs.tests"
+    )
+    return QTable.read(path, format="ascii.ecsv")
+
+
+@pytest.mark.parametrize("from_file", [False, True])
+def test_read_source_catalog_missing_columns(wfss_catalog, tmp_path, from_file):
+    wfss_catalog.remove_columns(["label", "sky_bbox_ll"])
+    catalog = wfss_catalog
+    if from_file:
+        path = tmp_path / "missing.ecsv"
+        catalog.write(path, format="ascii.ecsv")
+        catalog = str(path)
+
+    with pytest.raises(ValueError, match="Bad source catalog .*missing required columns") as exc:
+        read_source_catalog(catalog)
+    assert "label" in str(exc.value)
+    assert "sky_bbox_ll" in str(exc.value)
+    assert ("missing.ecsv" if from_file else "in-memory") in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    "column", ["sky_centroid", "sky_bbox_ll", "sky_bbox_lr", "sky_bbox_ul", "sky_bbox_ur"]
+)
+@pytest.mark.parametrize("from_file", [False, True])
+def test_read_source_catalog_bad_coordinate(wfss_catalog, tmp_path, column, from_file):
+    wfss_catalog.replace_column(column, np.ones((len(wfss_catalog), 2)))
+    catalog = wfss_catalog
+    if from_file:
+        path = tmp_path / "bad_coordinates.ecsv"
+        catalog.write(path, format="ascii.ecsv")
+        catalog = str(path)
+
+    with pytest.raises(ValueError, match=rf"Bad source catalog .*{column}.*SkyCoord"):
+        read_source_catalog(catalog)
+
+
+def test_read_source_catalog_bad_coordinate_frame(wfss_catalog):
+    wfss_catalog.replace_column(
+        "sky_centroid",
+        SkyCoord(
+            l=np.ones(len(wfss_catalog)),
+            b=np.ones(len(wfss_catalog)),
+            unit="deg",
+            frame="galactic",
+        ),
+    )
+    with pytest.raises(ValueError, match="sky_centroid.*RA/Dec"):
+        read_source_catalog(wfss_catalog)
+
+
+def test_read_source_catalog_duplicate_labels(wfss_catalog):
+    wfss_catalog["label"][1] = wfss_catalog["label"][0]
+    with pytest.raises(ValueError, match="label.*unique"):
+        read_source_catalog(wfss_catalog)
+
+
+def test_read_source_catalog_masked_label(wfss_catalog):
+    labels = MaskedColumn(wfss_catalog["label"], mask=[True, False, False, False])
+    wfss_catalog.replace_column("label", labels)
+    with pytest.raises(ValueError, match="label.*unmasked"):
+        read_source_catalog(wfss_catalog)
+
+
+def test_read_source_catalog_malformed_ecsv(tmp_path):
+    path = tmp_path / "malformed.ecsv"
+    path.write_text("not an ECSV catalog\n")
+    with pytest.raises(ValueError, match="Bad source catalog .*malformed.ecsv.*ECSV"):
+        read_source_catalog(str(path))

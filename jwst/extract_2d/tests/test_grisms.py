@@ -18,6 +18,7 @@ object 26 should be excluded
 import numpy as np
 import pytest
 from astropy.io import fits
+from astropy.table import MaskedColumn, QTable
 from astropy.utils.data import get_pkg_data_filename
 from gwcs import wcs
 from stdatamodels.jwst.datamodels import CubeModel, ImageModel, MultiSlitModel, SlitModel
@@ -336,6 +337,42 @@ def test_create_specific_orders():
         assert [1] == list(ids[0].order_bounding.keys())
 
 
+def test_create_grism_bbox_catalog_fields():
+    """Source properties come from the corresponding validated catalog rows."""
+    imwcs, refs = setup_image_cat()
+    catalog = QTable.read(imwcs.meta.source_catalog, format="ascii.ecsv")
+    boxes = create_grism_bbox(imwcs, refs, mmag_extract=99.0, extract_orders=[1])
+
+    assert boxes
+    for box in boxes:
+        row = catalog[catalog["label"] == box.sid][0]
+        assert box.isophotal_abmag == row["isophotal_abmag"]
+        assert box.is_extended == row["is_extended"]
+        for field in ("sky_centroid", "sky_bbox_ll", "sky_bbox_lr", "sky_bbox_ul", "sky_bbox_ur"):
+            assert getattr(box, field).separation(row[field]).arcsec == pytest.approx(0.0, abs=1e-8)
+
+
+@pytest.mark.parametrize("invalid", ["masked", "nan"])
+def test_create_grism_bbox_invalid_magnitudes(tmp_path, invalid):
+    """Masked and NaN magnitudes do not select sources, even if their IDs are requested."""
+    imwcs, refs = setup_image_cat()
+    catalog = QTable.read(imwcs.meta.source_catalog, format="ascii.ecsv")
+    mag = MaskedColumn(catalog["isophotal_abmag"])
+    if invalid == "masked":
+        mag.mask = catalog["label"] == 9
+    else:
+        mag[catalog["label"] == 9] = np.nan
+    catalog.replace_column("isophotal_abmag", mag)
+    path = tmp_path / "masked_catalog.ecsv"
+    catalog.write(path, format="ascii.ecsv")
+    imwcs.meta.source_catalog = str(path)
+
+    boxes = create_grism_bbox(
+        imwcs, refs, mmag_extract=99.0, extract_orders=[1], source_ids=[9, 19]
+    )
+    assert [box.sid for box in boxes] == [19]
+
+
 def test_create_grism_bbox_none_defined(log_watcher):
     imwcs, refs = setup_image_cat()
 
@@ -484,6 +521,19 @@ def test_radec_to_source_ids_radec_length_mismatch():
     )
     with pytest.raises(ValueError, match="source_ra and source_dec must have the same length."):
         radec_to_source_ids(source_catalog, source_ra=[0.0, 0.0], source_dec=[0.0])
+
+
+def test_radec_to_source_ids_bad_catalog(tmp_path):
+    source_catalog = get_pkg_data_filename(
+        "data/step_SourceCatalogStep_cat.ecsv", package="jwst.extract_2d.tests"
+    )
+    catalog = QTable.read(source_catalog, format="ascii.ecsv")
+    catalog.replace_column("sky_centroid", np.ones((len(catalog), 2)))
+    path = tmp_path / "bad_catalog.ecsv"
+    catalog.write(path, format="ascii.ecsv")
+
+    with pytest.raises(ValueError, match="Bad source catalog .*sky_centroid.*SkyCoord"):
+        radec_to_source_ids(str(path), source_ra=[53.0], source_dec=[-27.0])
 
 
 def test_radec_to_source_ids_radec_without_both():
