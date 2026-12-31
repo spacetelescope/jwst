@@ -73,6 +73,7 @@ def read_source_catalog(catalog_name):
     if missing:
         raise ValueError(f"Source catalog missing required columns: {', '.join(sorted(missing))}")
 
+    # Check that all sky coordinate columns are SkyCoord with proper shape
     for name in sky_fields:
         column = catalog[name]
         if not isinstance(column, SkyCoord) or column.shape != (len(catalog),):
@@ -82,6 +83,7 @@ def read_source_catalog(catalog_name):
                 f"got {type(column).__name__} with shape {column.shape}."
             )
 
+    # Check that labels are unique
     labels = catalog["label"]
     if len(np.unique(labels)) != len(labels):
         raise ValueError("Source catalog column 'label' must contain unique IDs.")
