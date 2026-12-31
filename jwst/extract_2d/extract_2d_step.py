@@ -25,7 +25,7 @@ class Extract2dStep(Step):
         wfss_nbright = integer(default=1000)  # number of brightest objects to extract, WFSS modes
     """  # noqa: E501
 
-    reference_file_types = ["wavelengthrange"]
+    reference_file_types = ["wavelengthrange", "fore"]
 
     def process(self, input_data):
         """
@@ -47,7 +47,7 @@ class Extract2dStep(Step):
 
         reference_file_names = {}
         if output_model.meta.exposure.type in extract_2d.slitless_modes:
-            # The wavelengthrange file is used only by the WFSS modes.
+            # The wavelengthrange and fore files are used only by the WFSS modes.
             # If retrieved by a Nirspec mode, it would override the name of
             # the file in meta.ref_file if a custom file was used.
             for reftype in self.reference_file_types:

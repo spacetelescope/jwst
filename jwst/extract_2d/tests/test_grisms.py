@@ -30,6 +30,7 @@ from jwst.extract_2d.grisms import (
     extract_tso_object,
     radec_to_source_ids,
 )
+from jwst.wfss_contam.tests.helpers import foreoptics_ref_model_func
 
 # Allowed settings for nircam
 tsgrism_filters = ["F277W", "F444W", "F322W2", "F356W"]
@@ -609,14 +610,63 @@ def test_wfss_extract_custom_height():
         assert y_extent[1] - y_extent[0] == 10
 
 
-def test_wfss_extract_custom_wavelength_range():
+@pytest.mark.parametrize(
+    "reference_files",
+    [
+        None,
+        {},
+        {"wavelengthrange": None},
+        {"foreoptics": None},
+    ],
+)
+def test_wfss_extract_custom_wavelength_range(reference_files):
     """Test WFSS extraction with a user supplied wavelength_range."""
     imwcs, refs = setup_image_cat()
-    test_boxes = create_grism_bbox(imwcs, mmag_extract=99.0, wavelength_range={1: (3.177, 3.4)})
+    test_boxes = create_grism_bbox(
+        imwcs,
+        reference_files=reference_files,
+        mmag_extract=99.0,
+        wavelength_range={1: (3.177, 3.4)},
+    )
     for sid in [9, 19]:
         ids = [source for source in test_boxes if source.sid == sid]
         assert len(ids) == 1
         assert [1] == list(ids[0].order_bounding.keys())
+
+
+@pytest.mark.parametrize(
+    "reference_files",
+    [None, {}, {"wavelengthrange": None}, {"foreoptics": None}],
+)
+def test_wfss_extract_missing_wavelength_range(reference_files):
+    """
+    Require a wavelength range when its reference file is missing.
+
+    Parametrization covers a bug in a previous version where having a `foreoptics` key
+    would bypass the TypeError and then fail in an unexpected way downstream.
+    """
+    with ImageModel() as model:
+        model.meta.instrument.name = "NIRCAM"
+        with pytest.raises(TypeError, match="``wavelength_range`` must be provided"):
+            create_grism_bbox(model, reference_files=reference_files)
+
+
+def test_wfss_extract_foreoptics(tmp_path):
+    """Test WFSS extraction with a foreoptics reference model."""
+    imwcs, refs = setup_image_cat()
+
+    # make mock foreoptics model that masks some of the sources, and save to file
+    fore_model = foreoptics_ref_model_func(shape=(2040, 2040), pad=300)
+    fore_model.save(tmp_path / "foreoptics.fits")
+    fore_model.close()
+    refs["fore"] = tmp_path / "foreoptics.fits"
+
+    test_boxes = create_grism_bbox(
+        imwcs,
+        reference_files=refs,
+        mmag_extract=99.0,
+    )
+    assert len(test_boxes) == 2
 
 
 def test_output_is_not_input_wfss():

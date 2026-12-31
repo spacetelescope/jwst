@@ -2,6 +2,7 @@ import dataclasses
 import logging
 import multiprocessing as mp
 import time
+import types
 import warnings
 
 import numpy as np
@@ -10,6 +11,7 @@ from astropy.utils.exceptions import AstropyUserWarning
 from photutils.background import Background2D, MedianBackground
 
 from jwst.wfss_contam.disperse import disperse
+from jwst.wfss_contam.foreoptics import get_pom_extent
 from jwst.wfss_contam.trace_pdt import (
     build_trace_pdt,
     get_grism_detector_transform,
@@ -19,6 +21,33 @@ from jwst.wfss_contam.trace_pdt import (
 log = logging.getLogger(__name__)
 
 __all__ = ["background_subtract", "Observation", "SimulatedCutout"]
+
+
+def _prepare_foreoptics_for_worker(foreoptics_model):
+    """
+    Create a serializable representation of the fore-optics ref file to support parallel processing.
+
+    Parameters
+    ----------
+    foreoptics_model : `~stdatamodels.jwst.datamodels.WFSSForeModel`
+        The fore-optics model to be serialized.
+
+    Returns
+    -------
+    types.SimpleNamespace
+        A serializable representation of the fore-optics model.
+    """
+    return types.SimpleNamespace(
+        mask=np.asarray(foreoptics_model.mask),
+        meta=types.SimpleNamespace(
+            xstart=foreoptics_model.meta.xstart,
+            ystart=foreoptics_model.meta.ystart,
+        ),
+        throughputs=[
+            types.SimpleNamespace(maskindx=table.maskindx, throughput=np.asarray(table.throughput))
+            for table in foreoptics_model.throughputs
+        ],
+    )
 
 
 @dataclasses.dataclass
@@ -352,6 +381,7 @@ class Observation:
         basis_models=None,
         pdt_spacing=None,
         pdt_wl_oversample=1,
+        foreoptics_model=None,
     ):
         """
         Disperse the sources for a given spectral order, with multiprocessing.
@@ -387,6 +417,8 @@ class Observation:
             exactly matches the dispersal wavelength grid, allowing
             `~jwst.wfss_contam.trace_pdt.TracePDT.evaluate_grid` to skip wavelength-axis
             interpolation entirely. Only used if ``pdt_spacing`` is not None.
+        foreoptics_model : `~stdatamodels.jwst.datamodels.WFSSForeModel`, optional
+            Fore-optics throughput reference, or None to skip throughput correction.
         """
         # Determine the wavelength grid once per order.
         # native spacing does not vary significantly across the detector, so a single
@@ -413,12 +445,20 @@ class Observation:
             x0_sky, y0_sky = self.direct_image_wcs(corners_x, corners_y, with_bounding_box=False)
             sky_to_imgxy = self.grism_wcs.get_transform("world", "detector")
             x0_xy, y0_xy, _, _ = sky_to_imgxy(x0_sky, y0_sky, 1, order)
-            coord_limits = (
-                min(0.0, float(np.floor(np.min(x0_xy)))),
-                max(float(self.naxis[0] - 1), float(np.ceil(np.max(x0_xy)))),
-                min(0.0, float(np.floor(np.min(y0_xy)))),
-                max(float(self.naxis[1] - 1), float(np.ceil(np.max(y0_xy)))),
-            )
+            xmin = min(0.0, float(np.floor(np.min(x0_xy))))
+            xmax = max(float(self.naxis[0] - 1), float(np.ceil(np.max(x0_xy))))
+            ymin = min(0.0, float(np.floor(np.min(y0_xy))))
+            ymax = max(float(self.naxis[1] - 1), float(np.ceil(np.max(y0_xy))))
+
+            if foreoptics_model is not None:
+                # Nothing outside the POM is dispersed, and the trace polynomials
+                # are not valid far from the detector, so don't extend the grid there.
+                pom_xmin, pom_xmax, pom_ymin, pom_ymax = get_pom_extent(foreoptics_model)
+                xmin = max(xmin, pom_xmin - 0.5)
+                xmax = min(xmax, pom_xmax + 0.5)
+                ymin = max(ymin, pom_ymin - 0.5)
+                ymax = min(ymax, pom_ymax + 0.5)
+            coord_limits = (xmin, xmax, ymin, ymax)
 
             if pdt_wl_oversample is None:
                 trace_pdt_obj = build_trace_pdt(
@@ -461,9 +501,13 @@ class Observation:
                 f"{len(self.source_ids)} sources in {len(disperse_args)} chunks."
             )
             ctx = mp.get_context("spawn")
+            worker_foreoptics = None
+            if foreoptics_model is not None:
+                worker_foreoptics = _prepare_foreoptics_for_worker(foreoptics_model)
+            parallel_args = [(*args, worker_foreoptics) for args in disperse_args]
             pool = ctx.Pool(self.max_cpu)
             try:
-                all_res = pool.starmap(disperse, disperse_args)
+                all_res = pool.starmap(disperse, parallel_args)
             except Exception as e:
                 log.error(f"Error during parallel processing: {e}")
                 raise
@@ -471,7 +515,7 @@ class Observation:
                 pool.close()
                 pool.join()
         else:
-            all_res = [disperse(*args) for args in disperse_args]
+            all_res = [disperse(*args, foreoptics_model=foreoptics_model) for args in disperse_args]
         t1 = time.time()
         log.info(f"Wall clock time for disperse_chunk order {order}: {(t1 - t0):.1f} sec")
 
@@ -479,7 +523,7 @@ class Observation:
         source_results = {}
         for results in all_res:
             if results is None:
-                # None of the sources in this chunk for this order had pixels on the detector
+                # No pixels in this chunk were transmitted onto the detector.
                 continue
             for sid in results:
                 _aggregate_by_source(results, sid, source_results)
