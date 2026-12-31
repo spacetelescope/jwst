@@ -1,0 +1,1 @@
+Fix bug where ``max_shower_amplitude`` parameter was ignored.
