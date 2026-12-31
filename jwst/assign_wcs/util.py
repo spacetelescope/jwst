@@ -317,9 +317,12 @@ def create_grism_bbox(
     input_model : `~stdatamodels.jwst.datamodels.ImageModel`
         Data model which holds the grism image
     reference_files : dict, optional
-        Dictionary of reference file names.
-        If `None`, ``wavelength_range`` must be supplied to specify
-        the orders and corresponding wavelength ranges to be used in extraction.
+        Dictionary of reference file names. If a foreoptics reference is supplied,
+        sources fully outside its POM bounds are excluded; otherwise no POM
+        filtering is applied. If the wavelengthrange reference is missing,
+        ``wavelength_range`` must be supplied to specify the orders and
+        corresponding wavelength ranges to be used in extraction.
+        Missing references may be omitted or set to `None`, ``""``, or ``"N/A"``.
     mmag_extract : float, optional
         The faintest magnitude to extract from the catalog.
     extract_orders : list, optional
@@ -380,20 +383,25 @@ def create_grism_bbox(
         )
 
     if reference_files is None:
+        reference_files = {}
+    wavelengthrange_ref = reference_files.get("wavelengthrange")
+    if wavelengthrange_ref in (None, "", "N/A"):
         # Get the list of extract_orders and lmin, lmax from wavelength_range.
         if wavelength_range is None:
-            message = "If reference files are not supplied, ``wavelength_range`` must be provided."
+            message = (
+                "If the wavelengthrange reference file is not supplied, "
+                "``wavelength_range`` must be provided."
+            )
             raise TypeError(message)
     else:
         # Get the list of extract_orders and lmin, lmax from the ``wavelengthrange`` reference file.
-        with dm.WavelengthrangeModel(reference_files["wavelengthrange"]) as f:
+        with dm.WavelengthrangeModel(wavelengthrange_ref) as f:
             if "WFSS" not in f.meta.exposure.type:
                 err_text = "Wavelengthrange reference file not for WFSS"
                 log.error(err_text)
                 raise ValueError(err_text)
             ref_extract_orders = f.extract_orders
             if extract_orders is None:
-                # ref_extract_orders = extract_orders
                 extract_orders = [x[1] for x in ref_extract_orders if x[0] == filter_name].pop()
 
             wavelength_range = f.get_wfss_wavelength_range(filter_name, extract_orders)
@@ -413,8 +421,17 @@ def create_grism_bbox(
     log.info(f"Getting objects from {input_model.meta.source_catalog}")
     log.info("Creating bounding boxes for grism objects, rejecting sources fully off-detector")
 
+    foreoptics_ref = reference_files.get("fore")
+    if foreoptics_ref in (None, "", "N/A"):
+        foreoptics_ref = None
     return _create_grism_bbox(
-        input_model, mmag_extract, wfss_extract_half_height, wavelength_range, nbright, source_ids
+        input_model,
+        mmag_extract,
+        wfss_extract_half_height,
+        wavelength_range,
+        nbright,
+        source_ids,
+        foreoptics_ref,
     )
 
 
@@ -474,11 +491,33 @@ def _create_grism_bbox(
     wavelength_range=None,
     nbright=None,
     source_ids=None,
+    foreoptics=None,
 ):
     log.debug(f"Extracting with wavelength_range {wavelength_range}")
 
-    # this contains the pure information from the catalog with no translations
-    skyobject_list = get_object_info(input_model.meta.source_catalog)
+    catalog = read_source_catalog(input_model.meta.source_catalog)
+    if source_ids is not None:
+        selected_ids = np.atleast_1d(source_ids)
+        source_indices = [i for i, label in enumerate(catalog["label"]) if label in selected_ids]
+        catalog = catalog[source_indices]
+
+    magnitude_indices = [
+        i
+        for i, mag in enumerate(catalog["isophotal_abmag"])
+        if mag is not None and mag < mmag_extract
+    ]
+    catalog = catalog[magnitude_indices]
+
+    if foreoptics is not None and len(catalog) > 0:
+        # prevent circular import
+        from jwst.wfss_contam.foreoptics import pre_reject_outside_pom
+
+        with dm.WFSSForeModel(foreoptics) as pom:
+            on_pom = pre_reject_outside_pom(
+                catalog, pom, input_model.meta.wcs.get_transform("world", "detector")
+            )
+        catalog = catalog[on_pom]
+    filtered_objects = get_object_info(catalog)
 
     # get the imaging transform to record the center of the object in the image
     # here, image is in the imaging reference frame, before going through the
@@ -486,17 +525,6 @@ def _create_grism_bbox(
 
     sky_to_detector = input_model.meta.wcs.get_transform("world", "detector")
     sky_to_grism = input_model.meta.wcs.backward_transform
-
-    # Filter down to the objects of interest first, so that the WCS transforms
-    # below can each be evaluated once across all remaining sources rather than
-    # once per source in a loop.
-    filtered_objects = [
-        obj
-        for obj in skyobject_list
-        if obj.isophotal_abmag is not None
-        and obj.isophotal_abmag < mmag_extract
-        and (source_ids is None or obj.label in np.atleast_1d(source_ids))
-    ]
 
     grism_objects = []  # the return list of GrismObjects
     if len(filtered_objects) == 0:

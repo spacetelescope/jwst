@@ -39,7 +39,7 @@ class BackgroundStep(Step):
     """  # noqa: E501
 
     # These reference files are only used for WFSS/GRISM or SOSS data.
-    reference_file_types = ["bkg", "wavelengthrange"]
+    reference_file_types = ["bkg", "wavelengthrange", "fore"]
 
     # Define a suffix for optional saved output of the combined background
     bkg_suffix = "combinedbackground"
@@ -70,6 +70,12 @@ class BackgroundStep(Step):
             # Get the reference file names
             bkg_name = self.get_reference_file(model, "bkg")
             wlrange_name = self.get_reference_file(model, "wavelengthrange")
+            foreoptics_name = self.get_reference_file(model, "fore")
+            if foreoptics_name in (None, "", "N/A"):
+                log.warning(
+                    "No FOREOPTICS reference file found. Continuing without POM source rejection."
+                )
+                foreoptics_name = None
 
             if bkg_name == "N/A":
                 log.warning("No BKG reference file found. Skipping background subtraction.")
@@ -104,6 +110,7 @@ class BackgroundStep(Step):
                 self.wfss_mmag_extract,
                 user_mask=wfss_mask,
                 rescaler_kwargs=rescaler_kwargs,
+                foreoptics_name=foreoptics_name,
             )
             if result is None:
                 result = model
