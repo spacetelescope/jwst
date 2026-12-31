@@ -428,7 +428,7 @@ def _create_grism_bbox(
     # Filter down to the objects of interest first, so that the WCS transforms
     # below can each be evaluated once across all remaining sources rather than
     # once per source in a loop.
-    selected = np.ma.filled(catalog["isophotal_abmag"] < mmag_extract, False)
+    selected = catalog["isophotal_abmag"] < mmag_extract
     if source_ids is not None:
         selected &= np.isin(catalog["label"], np.atleast_1d(source_ids))
     catalog = catalog[selected]
