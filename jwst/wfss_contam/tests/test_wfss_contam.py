@@ -315,6 +315,13 @@ def two_source_input(tmp_cwd, grism_wcs, imaging_wcs):
     srccat["label"] = [1, 2]
     srccat["xcentroid"] = [_ITER_XA, _ITER_XB]
     srccat["ycentroid"] = [_ITER_YA, _ITER_YB]
+    sky = imaging_wcs.pixel_to_world(srccat["xcentroid"], srccat["ycentroid"])
+    srccat["sky_centroid"] = sky
+    for corner in ("ll", "lr", "ul", "ur"):
+        srccat[f"sky_bbox_{corner}"] = sky
+    srccat["isophotal_abmag"] = [20.0, 20.0]
+    srccat["isophotal_abmag_err"] = [0.1, 0.1]
+    srccat["is_extended"] = [False, False]
     srccat.write("source_catalog.ecsv", format="ascii.ecsv")
 
     model.meta.direct_image = "direct_image.fits"

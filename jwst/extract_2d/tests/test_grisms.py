@@ -18,6 +18,7 @@ object 26 should be excluded
 import numpy as np
 import pytest
 from astropy.io import fits
+from astropy.table import QTable
 from astropy.utils.data import get_pkg_data_filename
 from gwcs import wcs
 from stdatamodels.jwst.datamodels import CubeModel, ImageModel, MultiSlitModel, SlitModel
@@ -484,6 +485,19 @@ def test_radec_to_source_ids_radec_length_mismatch():
     )
     with pytest.raises(ValueError, match="source_ra and source_dec must have the same length."):
         radec_to_source_ids(source_catalog, source_ra=[0.0, 0.0], source_dec=[0.0])
+
+
+def test_radec_to_source_ids_bad_catalog(tmp_path):
+    source_catalog = get_pkg_data_filename(
+        "data/step_SourceCatalogStep_cat.ecsv", package="jwst.extract_2d.tests"
+    )
+    catalog = QTable.read(source_catalog, format="ascii.ecsv")
+    catalog.replace_column("sky_centroid", np.ones((len(catalog), 2)))
+    path = tmp_path / "bad_catalog.ecsv"
+    catalog.write(path, format="ascii.ecsv")
+
+    with pytest.raises(ValueError, match="Source catalog column sky_centroid"):
+        radec_to_source_ids(str(path), source_ra=[53.0], source_dec=[-27.0])
 
 
 def test_radec_to_source_ids_radec_without_both():

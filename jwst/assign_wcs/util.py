@@ -23,7 +23,7 @@ from stdatamodels.jwst.transforms.models import GrismObject
 from stpipe.exceptions import StpipeExitException
 from tweakwcs.correctors import JWSTWCSCorrector
 
-from jwst.lib.catalog_utils import SkyObject, read_source_catalog
+from jwst.lib.catalog_utils import read_source_catalog
 from jwst.lib.stripe_utils import generate_substripe_ranges
 
 log = logging.getLogger(__name__)
@@ -231,67 +231,6 @@ def not_implemented_mode(input_model, ref, slit_y_range=None):  # noqa: ARG001
     log.critical(message)
 
 
-def get_object_info(catalog_name=None):
-    """
-    Return a list of SkyObjects from the direct image.
-
-    The source_catalog step catalog items are read into a list
-    of SkyObjects which can be referenced by catalog id. Only
-    the columns needed by the WFSS code are saved.
-
-    Parameters
-    ----------
-    catalog_name : str, `astropy.table.Qtable`
-        The name of the photutils catalog or its quantities table
-
-    Returns
-    -------
-    objects : list
-        A list of `~jwst.lib.catalog_utils.SkyObject` tuples
-    """
-    catalog = read_source_catalog(catalog_name)
-
-    objects = []
-
-    # validate that the expected columns are there
-    required_fields = set(SkyObject()._fields)
-
-    try:
-        if not set(required_fields).issubset(set(catalog.colnames)):
-            difference = set(required_fields).difference(set(catalog.colnames))
-            err_text = f"Missing required columns in source catalog: {difference}"
-            log.error(err_text)
-            raise KeyError(err_text)
-    except AttributeError as e:
-        err_text = f"Problem validating object catalog columns: {e}"
-        log.error(err_text)
-        raise AttributeError(err_text) from None
-
-    # The columns are named sky_bbox_ll, sky_bbox_ul, sky_bbox_lr,
-    # and sky_bbox_ur, each of which is a SkyCoord (i.e. RA & Dec & frame) at
-    # one corner of the minimal bounding box. There will also be a sky_bbox
-    # property as a 4-tuple of SkyCoord, but that is not serializable
-    # (hence, the four separate columns).
-
-    for row in catalog:
-        objects.append(
-            SkyObject(
-                label=row["label"],
-                xcentroid=row["xcentroid"],
-                ycentroid=row["ycentroid"],
-                sky_centroid=row["sky_centroid"],
-                isophotal_abmag=row["isophotal_abmag"],
-                isophotal_abmag_err=row["isophotal_abmag_err"],
-                sky_bbox_ll=row["sky_bbox_ll"],
-                sky_bbox_lr=row["sky_bbox_lr"],
-                sky_bbox_ul=row["sky_bbox_ul"],
-                sky_bbox_ur=row["sky_bbox_ur"],
-                is_extended=row["is_extended"],
-            )
-        )
-    return objects
-
-
 def create_grism_bbox(
     input_model,
     reference_files=None,
@@ -477,8 +416,7 @@ def _create_grism_bbox(
 ):
     log.debug(f"Extracting with wavelength_range {wavelength_range}")
 
-    # this contains the pure information from the catalog with no translations
-    skyobject_list = get_object_info(input_model.meta.source_catalog)
+    catalog = read_source_catalog(input_model.meta.source_catalog)
 
     # get the imaging transform to record the center of the object in the image
     # here, image is in the imaging reference frame, before going through the
@@ -490,46 +428,27 @@ def _create_grism_bbox(
     # Filter down to the objects of interest first, so that the WCS transforms
     # below can each be evaluated once across all remaining sources rather than
     # once per source in a loop.
-    filtered_objects = [
-        obj
-        for obj in skyobject_list
-        if obj.isophotal_abmag is not None
-        and obj.isophotal_abmag < mmag_extract
-        and (source_ids is None or obj.label in np.atleast_1d(source_ids))
-    ]
+    selected = catalog["isophotal_abmag"] < mmag_extract
+    if source_ids is not None:
+        selected &= np.isin(catalog["label"], np.atleast_1d(source_ids))
+    catalog = catalog[selected]
 
     grism_objects = []  # the return list of GrismObjects
-    if len(filtered_objects) == 0:
+    if len(catalog) == 0:
         log.info("Total of 0 grism objects defined")
         log.warning("No grism objects saved; check catalog or step params")
         return grism_objects
 
     # Gather all per-source values needed for the vectorized WCS calls below
-    n_objects = len(filtered_objects)
-    icrs_ra = np.empty(n_objects)
-    icrs_dec = np.empty(n_objects)
-    ra_center = np.empty(n_objects)
-    dec_center = np.empty(n_objects)
+    sky_centroid = catalog["sky_centroid"]
+    icrs_ra = np.asarray(sky_centroid.icrs.ra.value, dtype=float)
+    icrs_dec = np.asarray(sky_centroid.icrs.dec.value, dtype=float)
+    ra_center = np.asarray(sky_centroid.ra.value, dtype=float)
+    dec_center = np.asarray(sky_centroid.dec.value, dtype=float)
     # Corner rows are ordered (ll, lr, ul, ur) to match get_bounding_box_extents.
-    ra_corners = np.empty((4, n_objects))
-    dec_corners = np.empty((4, n_objects))
-    for i, obj in enumerate(filtered_objects):
-        icrs_ra[i] = obj.sky_centroid.icrs.ra.value
-        icrs_dec[i] = obj.sky_centroid.icrs.dec.value
-        ra_center[i] = obj.sky_centroid.ra.value
-        dec_center[i] = obj.sky_centroid.dec.value
-        ra_corners[:, i] = (
-            obj.sky_bbox_ll.ra.value,
-            obj.sky_bbox_lr.ra.value,
-            obj.sky_bbox_ul.ra.value,
-            obj.sky_bbox_ur.ra.value,
-        )
-        dec_corners[:, i] = (
-            obj.sky_bbox_ll.dec.value,
-            obj.sky_bbox_lr.dec.value,
-            obj.sky_bbox_ul.dec.value,
-            obj.sky_bbox_ur.dec.value,
-        )
+    corners = [catalog[f"sky_bbox_{corner}"] for corner in ("ll", "lr", "ul", "ur")]
+    ra_corners = np.array([corner.ra.value for corner in corners], dtype=float)
+    dec_corners = np.array([corner.dec.value for corner in corners], dtype=float)
 
     # save the image frame center of each object
     # takes in ra, dec, wavelength, order but wave and order
@@ -541,9 +460,9 @@ def _create_grism_bbox(
         xcenters, ycenters, _, _ = sky_to_detector(icrs_ra, icrs_dec, 1, 1)
 
     # Per-object accumulators for the per-order results computed below.
-    order_boundings = [{} for _ in filtered_objects]
-    waveranges = [{} for _ in filtered_objects]
-    partial_orders = [{} for _ in filtered_objects]
+    order_boundings = [{} for _ in catalog]
+    waveranges = [{} for _ in catalog]
+    partial_orders = [{} for _ in catalog]
 
     for order in wavelength_range:
         # The orders of the bounding box in the non-dispersed image
@@ -580,10 +499,10 @@ def _create_grism_bbox(
                     ra_center, dec_center, (lmin + lmax) / 2, order
                 )
 
-        for i, obj in enumerate(filtered_objects):
+        for i, obj in enumerate(catalog):
             xmin, xmax, ymin, ymax = xmins[i], xmaxs[i], ymins[i], ymaxs[i]
 
-            if wfss_extract_half_height is not None and not obj.is_extended:
+            if wfss_extract_half_height is not None and not obj["is_extended"]:
                 if input_model.meta.wcsinfo.dispersion_direction == 2:
                     xmin = centers_x[i] - wfss_extract_half_height
                     xmax = centers_x[i] + wfss_extract_half_height
@@ -645,12 +564,12 @@ def _create_grism_bbox(
 
             if not contained:
                 exclude = True
-                log.debug(f"Excluding off-image object: {obj.label}, order {order}")
+                log.debug(f"Excluding off-image object: {obj['label']}, order {order}")
             elif contained >= 1:
                 outbox = pts[np.logical_not(inidx)]
                 if len(outbox) > 0:
                     ispartial = True
-                    log.debug(f"Partial order on detector for obj: {obj.label} order: {order}")
+                    log.debug(f"Partial order on detector for obj: {obj['label']} order: {order}")
 
             if not exclude:
                 order_boundings[i][order] = ((ymin, ymax), (xmin, xmax))
@@ -659,26 +578,26 @@ def _create_grism_bbox(
             if exclude and source_ids is not None:
                 # If source_ids is specified, we want to warn for excluded objects
                 log.warning(
-                    f"Excluding requested object: {obj.label}, order {order} (off detector)"
+                    f"Excluding requested object: {obj['label']}, order {order} (off detector)"
                 )
 
-    for i, obj in enumerate(filtered_objects):
+    for i, obj in enumerate(catalog):
         if len(order_boundings[i]) > 0:
             grism_objects.append(
                 GrismObject(
-                    sid=obj.label,
+                    sid=obj["label"],
                     order_bounding=order_boundings[i],
-                    sky_centroid=obj.sky_centroid,
+                    sky_centroid=obj["sky_centroid"],
                     partial_order=partial_orders[i],
                     waverange=waveranges[i],
-                    sky_bbox_ll=obj.sky_bbox_ll,
-                    sky_bbox_lr=obj.sky_bbox_lr,
-                    sky_bbox_ul=obj.sky_bbox_ul,
-                    sky_bbox_ur=obj.sky_bbox_ur,
+                    sky_bbox_ll=obj["sky_bbox_ll"],
+                    sky_bbox_lr=obj["sky_bbox_lr"],
+                    sky_bbox_ul=obj["sky_bbox_ul"],
+                    sky_bbox_ur=obj["sky_bbox_ur"],
                     xcentroid=xcenters[i],
                     ycentroid=ycenters[i],
-                    is_extended=obj.is_extended,
-                    isophotal_abmag=obj.isophotal_abmag,
+                    is_extended=obj["is_extended"],
+                    isophotal_abmag=obj["isophotal_abmag"],
                 )
             )
 
