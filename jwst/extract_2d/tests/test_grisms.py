@@ -496,7 +496,7 @@ def test_radec_to_source_ids_bad_catalog(tmp_path):
     path = tmp_path / "bad_catalog.ecsv"
     catalog.write(path, format="ascii.ecsv")
 
-    with pytest.raises(ValueError, match="Bad source catalog .*sky_centroid.*SkyCoord"):
+    with pytest.raises(ValueError, match="Source catalog column sky_centroid"):
         radec_to_source_ids(str(path), source_ra=[53.0], source_dec=[-27.0])
 
 
