@@ -168,6 +168,7 @@ class Observation:
             WCS object from direct image
         boundaries : list, optional
             Start/Stop coordinates of the FOV within the larger seed image.
+            If omitted, use the full segmentation map.
         max_cpu : int, optional
             Max number of cpu's to use when multiprocessing
         max_pixels_per_chunk : int, optional
@@ -206,10 +207,11 @@ class Observation:
         # Set the limits of the dispersed image to be simulated
         if len(boundaries) == 0:
             log.debug("No boundaries passed.")
+            ny, nx = self.seg.shape
             self.xstart = 0
-            self.xend = self.xstart + self.seg.shape[0] - 1
+            self.xend = nx - 1
             self.ystart = 0
-            self.yend = self.ystart + self.seg.shape[1] - 1
+            self.yend = ny - 1
         else:
             self.xstart, self.xend, self.ystart, self.yend = boundaries
         self.dims = (self.yend - self.ystart + 1, self.xend - self.xstart + 1)

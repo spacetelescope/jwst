@@ -29,6 +29,18 @@ def observation(direct_image_with_gradient, segmentation_map, grism_wcs):
     )
 
 
+@pytest.mark.parametrize("boundaries, expected_shape", [(None, (20, 30)), ([2, 8, 1, 4], (4, 7))])
+def test_observation_shape(boundaries, expected_shape):
+    """Covers a bug where previously axes were swapped when `boundaries` was not set."""
+    image = np.zeros((20, 30))
+    seg = np.zeros(image.shape, dtype=int)
+    seg[2, 3] = 1
+    obs = Observation(image, seg, None, None, boundaries=boundaries)
+
+    assert obs.simulated_image.shape == expected_shape
+    assert obs.naxis == expected_shape[::-1]
+
+
 @pytest.mark.parametrize(
     "source_id, expected", [(None, [1, 2, 3]), (2, [2]), (np.array([1, 3]), [1, 3])]
 )
