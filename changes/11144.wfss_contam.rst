@@ -1,1 +1,1 @@
-Fix swapped axes for segmentation map when `boundaries` keyword was not passed to `Observation` class.
+Fix swapped axes for segmentation map when ``boundaries`` keyword was not passed to ``Observation`` class.
